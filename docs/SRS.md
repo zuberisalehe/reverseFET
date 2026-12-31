@@ -9,6 +9,8 @@
 
 The Vercel Flask API stores the project snapshot in Neon PostgreSQL when `DATABASE_URL` is configured. Project reads and writes require an admin session. Local development without `DATABASE_URL` continues to use H2. The Neon Free plan has storage and compute limits and may scale to zero between requests.
 
+Production verification: the public Vercel app returned HTTP 200, `/api/health` reported Neon PostgreSQL available, and the admin login returned HTTP 200. An authenticated project read returned 404, confirming the database was reachable and did not yet contain a saved project.
+
 ## 1. Purpose
 
 This specification records the requirements and current behavior of the ATC Timetable Manager. It is the product-facing reference for future changes. The application is intended to help an institution maintain timetable input data, generate and adjust a timetable in a browser, and exchange data with CSV and FET 7.14.2 XML files.

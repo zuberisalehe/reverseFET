@@ -8,6 +8,8 @@
 
 The Vercel Python runtime loads `backend.app:app` as a Flask function. With `DATABASE_URL`, the storage adapter uses Neon PostgreSQL; without it, local Flask uses the H2 JDBC bridge. Admin authentication uses an HttpOnly Flask session cookie signed with `ATC_SESSION_SECRET`; the password is provided through `ATC_ADMIN_PASSWORD`. Vercel holds those values as server-side environment variables.
 
+Production verification observed a successful Neon health response, a successful admin login, and a clean 404 for the initially empty project snapshot. No project data was seeded during verification.
+
 ## 1. Design overview
 
 The browser UI remains one HTML document with embedded CSS and JavaScript. A separate Python/Flask backend serves that file and persists an app project snapshot to H2 through a small Java source-file JDBC bridge. This avoids Python/JVM bridge wheels while keeping the HTTP service, validation, and project API in Python. When the HTML is opened directly, it continues to use browser `localStorage` and file imports/exports.

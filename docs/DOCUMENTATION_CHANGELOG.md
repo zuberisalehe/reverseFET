@@ -6,6 +6,12 @@
 - Added an admin sign-in gate backed by an HttpOnly signed session; cloud reads and writes fail closed if server secrets are absent.
 - Documented Neon Free storage/compute limits and server-side environment setup.
 
+## 2026-12-31 — Neon production connection verified
+
+- Provisioned the Vercel Neon Free resource and connected its environment variables to the production project.
+- Verified the deployed Flask app, Neon health response, and admin login; the authenticated project read returned 404 because the database has no saved project yet.
+- Kept the generated admin password in Vercel Production and out of Git.
+
 ## 2026-12-31 — FET-style printable timetable grid
 
 - Updated printable HTML output to show one timetable per student set, with weekdays in rows and teaching periods in columns; each lesson cell includes its subject, teacher, room, and duration where applicable.

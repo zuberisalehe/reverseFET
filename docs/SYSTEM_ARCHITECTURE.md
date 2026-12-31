@@ -8,6 +8,8 @@
 
 Vercel serves the Flask UI and API from one origin. The API writes the shared project snapshot to Neon PostgreSQL using the server-only `DATABASE_URL`; local mode with no database URL continues using the H2/JDBC bridge. An HttpOnly signed session protects cloud project reads and writes. The Neon free database can scale to zero when idle and is limited by its plan quotas.
 
+The production check confirmed the Neon health route and admin login. The database is currently empty; no live project data was inserted by deployment verification.
+
 ## 1. Context and deployment boundary
 
 The browser UI is still delivered as one HTML file. It can be opened directly for browser-only operation or served by the Python/Flask local backend. In backend mode, Flask serves the HTML and JSON API from one origin, and H2 stores one project snapshot as a file database. The backend binds to loopback and has no authentication or multi-user support.
