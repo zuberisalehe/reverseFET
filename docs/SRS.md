@@ -7,7 +7,7 @@
 
 ## Cloud persistence addendum (0.51)
 
-The UI can optionally connect to the Python/H2 API through a configurable API base URL. A Docker and Render service definition places the H2 file under a persistent disk mount. Until API authentication is implemented and the paid service is provisioned, the public Vercel deployment remains browser-storage-only. CORS is an origin policy, not user authentication.
+The Vercel Flask API stores the project snapshot in Neon PostgreSQL when `DATABASE_URL` is configured. Project reads and writes require an admin session. Local development without `DATABASE_URL` continues to use H2. The Neon Free plan has storage and compute limits and may scale to zero between requests.
 
 ## 1. Purpose
 

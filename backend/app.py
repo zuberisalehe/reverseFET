@@ -3,6 +3,7 @@ from __future__ import annotations
 import glob
 import atexit
 import base64
+import hmac
 import json
 import os
 import shutil
@@ -11,7 +12,7 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from flask import Flask, jsonify, request, send_file
+from flask import Flask, jsonify, request, send_file, session
 
 
 BACKEND_DIR = Path(__file__).resolve().parent
@@ -21,6 +22,12 @@ DATA_DIR = Path(os.environ.get("ATC_DATA_DIR", BACKEND_DIR / "data")).resolve()
 PORT = int(os.environ.get("ATC_PORT", "8765"))
 MAX_PROJECT_BYTES = 10 * 1024 * 1024
 FRONTEND_ORIGIN = os.environ.get("ATC_FRONTEND_ORIGIN", "").strip().rstrip("/")
+DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
+POSTGRES_ENABLED = bool(DATABASE_URL)
+CLOUD_RUNTIME = bool(os.environ.get("VERCEL"))
+H2_ENABLED = not POSTGRES_ENABLED and not CLOUD_RUNTIME
+ADMIN_PASSWORD = os.environ.get("ATC_ADMIN_PASSWORD", "")
+SESSION_SECRET = os.environ.get("ATC_SESSION_SECRET", "")
 
 
 def find_h2_jar() -> Path:
@@ -37,14 +44,22 @@ def find_h2_jar() -> Path:
     return sorted(candidates, key=lambda item: item.parent.name)[-1]
 
 
-H2_JAR = find_h2_jar()
-DATA_DIR.mkdir(parents=True, exist_ok=True)
-JAVA = os.environ.get("JAVA", "") or shutil.which("java")
-if not JAVA:
-    raise RuntimeError("Java 17 or newer is required to run the H2 JDBC bridge.")
+if not H2_ENABLED:
+    H2_JAR = None
+    JAVA = None
+else:
+    H2_JAR = find_h2_jar()
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    JAVA = os.environ.get("JAVA", "") or shutil.which("java")
+    if not JAVA:
+        raise RuntimeError("Java 17 or newer is required to run the H2 JDBC bridge.")
 H2_BRIDGE = BACKEND_DIR / "H2Bridge.java"
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = MAX_PROJECT_BYTES
+app.config["SECRET_KEY"] = SESSION_SECRET or "local-development-only-change-me"
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SECURE"] = POSTGRES_ENABLED
 H2_PROCESS: subprocess.Popen[str] | None = None
 H2_LOCK = threading.Lock()
 
@@ -81,6 +96,58 @@ def run_h2(operation: str, payload: str = "") -> str:
         return response
 
 
+def run_postgres(operation: str, payload: str = "") -> str:
+    try:
+        import psycopg
+    except ImportError as error:
+        raise RuntimeError("Install psycopg[binary] to use PostgreSQL storage.") from error
+    if not DATABASE_URL:
+        raise RuntimeError("DATABASE_URL is not configured.")
+    with psycopg.connect(DATABASE_URL, connect_timeout=10) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "CREATE TABLE IF NOT EXISTS app_project ("
+                "project_key VARCHAR(80) PRIMARY KEY, payload TEXT NOT NULL, "
+                "schema_version INTEGER NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP)"
+            )
+            if operation == "health":
+                cursor.execute("SELECT 1")
+                cursor.fetchone()
+                return "ok"
+            if operation == "get":
+                cursor.execute("SELECT payload FROM app_project WHERE project_key = %s", ("default",))
+                row = cursor.fetchone()
+                return row[0] if row else ""
+            if operation == "save":
+                cursor.execute(
+                    "INSERT INTO app_project (project_key, payload, schema_version, updated_at) "
+                    "VALUES (%s, %s, %s, CURRENT_TIMESTAMP) "
+                    "ON CONFLICT (project_key) DO UPDATE SET payload = EXCLUDED.payload, "
+                    "schema_version = EXCLUDED.schema_version, updated_at = CURRENT_TIMESTAMP",
+                    ("default", payload, 1),
+                )
+                return "saved"
+    raise RuntimeError(f"Unknown database operation: {operation}")
+
+
+def run_store(operation: str, payload: str = "") -> str:
+    if POSTGRES_ENABLED:
+        return run_postgres(operation, payload)
+    if H2_ENABLED:
+        return run_h2(operation, payload)
+    raise RuntimeError("DATABASE_URL is not configured for the Vercel runtime.")
+
+
+def require_project_access():
+    if not POSTGRES_ENABLED:
+        return None
+    if not ADMIN_PASSWORD or not SESSION_SECRET:
+        return jsonify(error="Cloud database authentication is not configured"), 503
+    if not session.get("atc_admin_authenticated"):
+        return jsonify(error="Sign in to access the project database"), 401
+    return None
+
+
 def stop_h2() -> None:
     global H2_PROCESS
     if H2_PROCESS is None or H2_PROCESS.poll() is not None:
@@ -97,7 +164,8 @@ def stop_h2() -> None:
 atexit.register(stop_h2)
 
 
-run_h2("health")
+if H2_ENABLED:
+    run_h2("health")
 
 
 @app.after_request
@@ -128,18 +196,58 @@ def index():
 @app.get("/api/health")
 def health():
     try:
-        run_h2("health")
-        return jsonify(status="ok", database="H2")
+        run_store("health")
+        return jsonify(
+            status="ok",
+            database="PostgreSQL" if POSTGRES_ENABLED else "H2" if H2_ENABLED else "unconfigured",
+            provider="Neon" if POSTGRES_ENABLED else "H2" if H2_ENABLED else "none",
+            authRequired=POSTGRES_ENABLED,
+        )
     except Exception:
-        app.logger.exception("H2 health check failed")
-        return jsonify(status="unavailable", database="H2"), 503
+        app.logger.exception("Database health check failed")
+        return jsonify(status="unavailable", database="PostgreSQL" if POSTGRES_ENABLED else "H2" if H2_ENABLED else "unconfigured"), 503
+
+
+@app.get("/api/session")
+def session_status():
+    return jsonify(
+        authRequired=POSTGRES_ENABLED,
+        authenticated=bool(session.get("atc_admin_authenticated")) if POSTGRES_ENABLED else H2_ENABLED,
+        configured=bool(ADMIN_PASSWORD and SESSION_SECRET) if POSTGRES_ENABLED else True,
+    )
+
+
+@app.post("/api/login")
+def login():
+    if H2_ENABLED:
+        return jsonify(authenticated=True), 200
+    if not ADMIN_PASSWORD or not SESSION_SECRET:
+        return jsonify(error="Cloud database authentication is not configured"), 503
+    if not request.is_json:
+        return jsonify(error="Content-Type must be application/json"), 415
+    body = request.get_json(silent=True)
+    password = body.get("password", "") if isinstance(body, dict) else ""
+    if not isinstance(password, str) or not hmac.compare_digest(password, ADMIN_PASSWORD):
+        return jsonify(error="Incorrect admin password"), 401
+    session.clear()
+    session["atc_admin_authenticated"] = True
+    return jsonify(authenticated=True)
+
+
+@app.post("/api/logout")
+def logout():
+    session.clear()
+    return jsonify(authenticated=False)
 
 
 @app.route("/api/project", methods=["GET", "PUT"])
 def project():
+    denied = require_project_access()
+    if denied:
+        return denied
     if request.method == "GET":
         try:
-            payload = run_h2("get")
+            payload = run_store("get")
             if not payload:
                 return jsonify(error="No project has been saved yet"), 404
             return app.response_class(payload, mimetype="application/json; charset=utf-8")
@@ -164,7 +272,7 @@ def project():
 
     encoded = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
     try:
-        run_h2("save", encoded)
+        run_store("save", encoded)
         return jsonify(saved=True)
     except Exception:
         app.logger.exception("Could not save project to H2")

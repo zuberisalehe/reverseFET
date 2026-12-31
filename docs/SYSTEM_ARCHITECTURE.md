@@ -6,7 +6,7 @@
 
 ## Cloud persistence addendum (0.51)
 
-The Vercel-hosted browser app remains independent and uses browser storage unless `atc-api-base` points at the backend. The Python/Flask API is packaged as a Docker web service; Java 17 runs the H2 JDBC bridge and the H2 file resides on the Render persistent disk mounted at `/var/data`. Flask permits cross-origin requests only from `ATC_FRONTEND_ORIGIN`. The API currently has no user authentication, so cloud database access must remain disconnected until authentication is implemented.
+Vercel serves the Flask UI and API from one origin. The API writes the shared project snapshot to Neon PostgreSQL using the server-only `DATABASE_URL`; local mode with no database URL continues using the H2/JDBC bridge. An HttpOnly signed session protects cloud project reads and writes. The Neon free database can scale to zero when idle and is limited by its plan quotas.
 
 ## 1. Context and deployment boundary
 

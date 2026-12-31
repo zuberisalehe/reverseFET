@@ -6,7 +6,7 @@
 
 ## Cloud persistence addendum (0.51)
 
-The frontend API base is read from the `atc-api-base` meta tag and defaults to same-origin paths for local development. Flask adds CORS headers only for `ATC_FRONTEND_ORIGIN`. The Render Docker blueprint uses one Gunicorn worker, Java 17, H2 2.3.232, and a persistent disk at `/var/data`. Single-worker execution keeps the long-lived JDBC bridge and H2 file single-writer. The public API still has no login and must not be connected to real school data until authentication is added.
+The Vercel Python runtime loads `backend.app:app` as a Flask function. With `DATABASE_URL`, the storage adapter uses Neon PostgreSQL; without it, local Flask uses the H2 JDBC bridge. Admin authentication uses an HttpOnly Flask session cookie signed with `ATC_SESSION_SECRET`; the password is provided through `ATC_ADMIN_PASSWORD`. Vercel holds those values as server-side environment variables.
 
 ## 1. Design overview
 

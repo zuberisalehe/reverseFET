@@ -1,10 +1,10 @@
 # Documentation Change Log and Update Policy
 
-## 2026-12-31 — H2 cloud deployment preparation
+## 2026-12-31 — Neon free cloud database preparation
 
-- Added a Docker image and Render blueprint for a Python/Java/H2 API with persistent H2 storage.
-- Added configurable frontend API base URL support and an exact-origin CORS allowlist.
-- Documented the paid persistent-disk requirement and the authentication work needed before real school data can be exposed.
+- Added a Vercel Flask/Python runtime entrypoint and a Neon PostgreSQL storage adapter, while retaining H2 for local development.
+- Added an admin sign-in gate backed by an HttpOnly signed session; cloud reads and writes fail closed if server secrets are absent.
+- Documented Neon Free storage/compute limits and server-side environment setup.
 
 ## 2026-12-31 — FET-style printable timetable grid
 

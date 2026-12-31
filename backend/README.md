@@ -46,8 +46,8 @@ When opened through this backend, the UI loads the saved H2 project at startup a
 
 The development service binds to `127.0.0.1` only and has no authentication. Do not expose it to a network or use it as a public production deployment. Production hosting needs authentication, authorization, HTTPS termination, backup/restore operations, and a deployment-specific database plan.
 
-## Persistent cloud service
+## Cloud database mode
 
-`Dockerfile` and `render.yaml` define a single-worker Docker web service with Java 17, H2 2.3.232, and an H2 data directory mounted at `/var/data`. H2 files must remain under the mounted disk path. The app uses one Gunicorn worker because the JDBC bridge is a single long-lived process and the H2 file is single-writer.
+When `DATABASE_URL` is set, Flask uses PostgreSQL instead of the local H2 bridge. The Vercel deployment uses Neon through its server-side pooled connection string. It never stores the database password in browser code. Cloud database project reads and writes require an admin session; configure both `ATC_ADMIN_PASSWORD` and `ATC_SESSION_SECRET` as sensitive Vercel environment variables. If either value is missing, the API refuses project reads and writes.
 
-Render persistent disks require a paid web service; a free web service does not provide durable disk storage. Review [Render persistent disk limitations](https://render.com/docs/disks) before creating the service. The API currently has exact-origin CORS but **does not authenticate users**. Add authentication before storing real school data in a public cloud database.
+Neon Free currently includes 1 GB of PostgreSQL storage and 100 compute-hours per project per month; compute scales to zero when idle. See [Neon Free plan limits](https://neon.com/docs/introduction/plans). Local development without `DATABASE_URL` continues to use H2 and Java 17.

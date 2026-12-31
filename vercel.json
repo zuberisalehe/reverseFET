@@ -1,8 +1,8 @@
 {
-  "rewrites": [
-    {
-      "source": "/",
-      "destination": "/atc-fet-7-14-2-ui.html"
+  "framework": "flask",
+  "functions": {
+    "backend/app.py": {
+      "includeFiles": "atc-fet-7-14-2-ui.html"
     }
-  ]
+  }
 }

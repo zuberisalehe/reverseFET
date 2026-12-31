@@ -4,16 +4,16 @@
 
 The repository can be deployed to Vercel as a static, browser-only application. The timetable UI, client-side solver, CSV import/export, printable HTML, and timetable XML/XHTML export run in the browser. Vercel serves `atc-fet-7-14-2-ui.html` at the site root through `vercel.json`.
 
-The Python/Flask API and H2 database are separate from this Vercel static deployment. A Render Docker service definition is included to run the API with Java 17 and H2 on a mounted persistent disk. The UI accepts an API base URL in its `atc-api-base` meta tag; it is blank by default, so the current Vercel deployment continues to use browser storage until a backend URL is configured.
+The Python/Flask API is deployed as a Vercel Function and uses Neon PostgreSQL through the server-only `DATABASE_URL` environment variable. Local development can continue to use the H2 file database. Vercel serves the HTML from Flask, and the project API is on the same origin.
 
 ## Deploy through the Vercel dashboard
 
 1. Push this repository to GitHub.
 2. In Vercel, create a project and import `zuberisalehe/reverseFET`.
 3. Use the repository root as the project root.
-4. Select the **Other** framework preset.
-5. Leave the build command and install command empty. No build step is needed for the static app.
-6. Deploy. The rewrite in `vercel.json` serves the app at `/`.
+4. Vercel detects the Flask framework from the Python project settings.
+5. Connect Neon and set `DATABASE_URL` for Production. Set `ATC_ADMIN_PASSWORD` and `ATC_SESSION_SECRET` as sensitive environment variables.
+6. Deploy. Flask serves the UI at `/` and the project database API under `/api`.
 
 ## Deploy with the Vercel CLI
 
@@ -31,15 +31,16 @@ vercel --prod
 
 ## Using the app after deployment
 
-- Project data is stored in the browser on that device and browser profile.
+- When Neon environment variables are configured and the admin signs in, project data is stored in Neon and restored for the shared workspace.
+- Without Neon configuration, the app keeps using browser storage.
 - Use the app's project backup export and import to move data between browsers or devices.
 - Timetable generation and timetable exports remain available in the browser.
-- `/api/health` and `/api/project` are not provided by the static Vercel deployment.
+- `/api/health`, `/api/session`, `/api/login`, and `/api/project` are served by the Vercel Flask function.
 
-## Deploying the Python/H2 backend
+## Neon Free database setup
 
-The repository includes a `Dockerfile` and `render.yaml` for a Render web service. The blueprint mounts a 1 GB persistent disk at `/var/data`; H2 is configured to write its database there. Render persistent disks require a paid web service, and disk capacity is billed separately. Check [Render disk documentation](https://render.com/docs/disks) and [current pricing](https://render.com/pricing) before creating the service. A free service without a persistent disk would lose H2 changes after restarts or deploys.
+The Neon Free plan includes a PostgreSQL database with a 1 GB storage allowance and 100 compute-hours per project per month. Compute scales to zero after 5 minutes without use, then wakes on the next request. Neon may suspend database compute after the monthly allowance is exhausted. See [Neon plan limits](https://neon.com/docs/introduction/plans).
 
-Before connecting the public Vercel UI, add user authentication to the API. The current project API allows reads and writes without login; CORS restricts browser origins but is not authentication. After authentication and backend deployment, set the `atc-api-base` meta tag to the backend HTTPS origin and set `ATC_FRONTEND_ORIGIN` on the API service to `https://reversefet-atc.vercel.app`, then redeploy the frontend. Keep JSON project backups as a recovery path.
+The Vercel/Neon integration provisions a database and stores its pooled connection string as `DATABASE_URL`; the password stays in Vercel environment variables and is never placed in the HTML. The API requires `ATC_ADMIN_PASSWORD` and `ATC_SESSION_SECRET`; it refuses database reads and writes if either is missing. Keep JSON project backups as a recovery path. Neon Free is a usage-limited free plan, not a time-limited trial.
 
 For local development with Flask and H2, follow [the backend README](../backend/README.md).

@@ -21,3 +21,6 @@ backend/.runtime-smoke/
 .DS_Store
 Thumbs.db
 .vscode/
+
+.vercel
+.env*
