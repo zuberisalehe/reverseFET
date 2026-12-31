@@ -252,7 +252,7 @@ def project():
                 return jsonify(error="No project has been saved yet"), 404
             return app.response_class(payload, mimetype="application/json; charset=utf-8")
         except Exception:
-            app.logger.exception("Could not read project from H2")
+            app.logger.exception("Could not read project from %s", "PostgreSQL" if POSTGRES_ENABLED else "H2")
             return jsonify(error="Database request failed"), 500
 
     if not request.is_json:
@@ -275,7 +275,7 @@ def project():
         run_store("save", encoded)
         return jsonify(saved=True)
     except Exception:
-        app.logger.exception("Could not save project to H2")
+        app.logger.exception("Could not save project to %s", "PostgreSQL" if POSTGRES_ENABLED else "H2")
         return jsonify(error="Database request failed"), 500
 
 

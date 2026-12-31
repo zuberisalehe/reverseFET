@@ -1,8 +1,8 @@
 # FET 7.14.2 Parity Tracker
 
 **Snapshot date:** 2026-12-31  
-**Current estimated parity:** **99%**
-**Previous estimate:** 98%
+**Current estimated parity:** **71%**
+**Previous estimate:** 99% (prior estimate overstated full FET compatibility)
 
 ## How the percentage is estimated
 
@@ -10,12 +10,12 @@ The percentage is a planning estimate, not a compatibility certificate. It is a 
 
 | Area | Weight | Current completion estimate | Weighted points | Evidence / limit |
 |---|---:|---:|---:|---|
-| Input model and data-entry modules | 20% | 99% | 19.8 | Institution, resources, nested student sets, activities, expanded constraint catalog, room capacities/building assignments, home rooms, preference days/slots/room sets, grouped and individual time/day-boundary constraints, activity-group adjacency/non-overlap/simultaneous/occupied-slot limits and minimum gaps, weekly/daily room/building-change limits, and CSV templates/import are implemented. Some FET activity shapes are unsupported. |
-| Solver and constraint behavior | 30% | 99% | 29.7 | Clash-free search models room capacity, room-building transitions, teacher/student maximum daily/weekly building changes, maximum different rooms for activity groups, grouped adjacent/non-overlapping/complete-overlap/simultaneous/occupied-slot limits, availability, breaks, same-start/day/hour groups, consecutive same-room rules, minimum activity gaps, daily/weekly gaps and room changes, hour/day/span limits, minimum days/hours, preferred days/slots/starts/rooms, grouped slot filters, and student/teacher day-boundary rules. The live 14-activity ATC project completed with 14/14 placed and zero hard conflicts. Many FET constraint types remain unsupported. |
-| FET 7.14.2 project interchange | 25% | 99% | 24.75 | Chrome export/import passed for the matching 12-activity `.fet`, restoring 12 locked placements and 22 constraints; H2 persisted it through refresh. Native FET opened and saved the same project with all 12 activities and 24/24 duration units. `tools/verify_fet_roundtrip.py` passed after comparing 7 resource lists, 12 activities, 26 time constraints, and 15 space constraints. Building records and building-change constraints are now mapped; the browser importer has not yet been exercised on a native-saved copy containing them. |
-| Manual timetable review and outputs | 15% | 99% | 14.85 | Interactive move/lock grid checks room capacity, room-count limits, compulsory span, room/building changes, preferred day, grouped time slots/activity adjacency, day-boundary activity rules, activity non-overlap/complete-overlap/simultaneous/occupied-slot limits, minimum gaps, linked activity timing, minimum days, and minimum daily hours. Printable HTML and self-contained XHTML/XML follow the FET report pattern with separate weekday-by-period grids for student sets; CSV and `.fet` project export remain available. |
-| Backend and operational readiness | 10% | 99% | 9.9 | Flask/H2 health, schema-valid write/read, restart persistence, Chrome startup restore, generated timetable save, matching `.fet` import save, and browser refresh restore passed. Deployment/security operations remain outside this local single-user backend. |
-| **Total** | **100%** |  | **99.00% → 99%** | Rounded to the nearest whole percent. This is not 100%: browser import of a native-saved building-rule project and wider FET constraint/activity-shape coverage remain unverified or unsupported. |
+| Input model and data-entry modules | 20% | 75% | 15.0 | Common institution, resource, nested student-set, activity, and many constraint inputs are implemented. FET has additional activity shapes and constraint scopes that the app does not represent. |
+| Solver and constraint behavior | 30% | 60% | 18.0 | The browser solver handles a broad modeled subset and has passed small ATC schedules. It does not implement the full set of FET constraints or establish equivalent solve quality and performance on large projects. |
+| FET 7.14.2 project interchange | 25% | 70% | 17.5 | Small-project export opened and saved in native FET, and a semantic comparator passed. Browser reimport of a native-saved project containing the newer building rules remains unverified; unsupported active constraints are rejected. |
+| Manual timetable review and outputs | 15% | 85% | 12.75 | Grid review, move/lock, CSV, `.fet`, and printable timetable outputs are implemented. Compatibility and behavior across broader FET data remain to be exercised. |
+| Backend and operational readiness | 10% | 75% | 7.5 | Neon health/login and Git connection are verified, and local H2 persistence has browser evidence. A real cloud project save/restore round-trip and broader operational checks remain open. |
+| **Total** | **100%** |  | **70.75% → 71%** | Planning estimate rounded to the nearest whole percent. It is not a compatibility certificate or a solver benchmark. |
 
 ## Constraint support snapshot
 
@@ -72,6 +72,8 @@ The downloaded university FET sample still cannot be imported as a whole because
 | 4 | Complete student activity grouping and remaining common constraint types. | Groups and rules retain scope through CSV, backup, solve, and FET interchange. |
 
 ## Change history
+
+| 2026-12-31 | Recalibrated the weighted estimate because the prior 99% score conflicted with documented unsupported FET constraints and unverified native-saved-project import. | 71% |
 
 | Date | Change | Parity estimate |
 |---|---|---:|

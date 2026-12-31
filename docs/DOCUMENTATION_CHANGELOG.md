@@ -1,5 +1,12 @@
 # Documentation Change Log and Update Policy
 
+## 2026-12-31 — Provider-aware persistence feedback
+
+- Removed H2-only wording from shared save/load failure messages; they now display the active provider name reported by the backend.
+- Added a visible warning when a known cloud provider cannot load the project and the UI falls back to browser storage.
+- Updated the SRS, SDD, and system architecture to distinguish local H2 from Vercel Neon persistence and record the current cloud verification boundary.
+- Revised the parity estimate to reflect the documented unsupported FET constraint families and incomplete native-saved-project browser import verification.
+
 ## 2026-12-31 — Neon free cloud database preparation
 
 - Added a Vercel Flask/Python runtime entrypoint and a Neon PostgreSQL storage adapter, while retaining H2 for local development.

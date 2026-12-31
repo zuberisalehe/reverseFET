@@ -2861,10 +2861,10 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
           const response = await fetch(backendApiUrl('/api/project'), {
             method:'PUT', headers:{'Content-Type':'application/json'}, body:payload
           });
-          if (!response.ok) throw new Error(`H2 save failed (HTTP ${response.status})`);
+          if (!response.ok) throw new Error(`${backendSync.database || 'Database'} save failed (HTTP ${response.status})`);
         }).catch(error => {
           console.error(error);
-          if (!backendSync.warned) { backendSync.warned = true; toast('H2 save failed; browser backup is still available', true); }
+          if (!backendSync.warned) { backendSync.warned = true; toast(`${backendSync.database || 'Database'} save failed; browser backup is still available`, true); }
         });
       }, 450);
     }
@@ -2898,11 +2898,15 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
           const payload = await saved.text();
           importProjectBackup(payload);
         } else if (saved.status !== 404) {
-          throw new Error(`H2 load failed (HTTP ${saved.status})`);
+          throw new Error(`${backendSync.database || 'Database'} load failed (HTTP ${saved.status})`);
         }
       } catch (error) {
         backendSync.enabled = false;
         console.warn('Backend project sync is unavailable; using browser storage.', error);
+        if (backendSync.database && !backendSync.warned) {
+          backendSync.warned = true;
+          toast(`${backendSync.database} project load failed; using browser storage`, true);
+        }
       } finally {
         backendSync.ready = true;
       }
@@ -3925,7 +3929,7 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
           const extension = file.name.toLowerCase().split('.').pop();
           const message = module === 'backup' || extension === 'json' ? importProjectBackup(text) : module === 'fet' || extension === 'fet' ? importFetProject(text) : importModuleCSV(module, text);
           // A successful import replaces the active in-memory project; persist
-          // that same committed state to local storage and H2 before rerendering.
+          // that same committed state to local storage and the configured database before rerendering.
           saveProject();
           draw(); toast(message);
         } catch (err) { toast(err.message || 'File import failed', true); }

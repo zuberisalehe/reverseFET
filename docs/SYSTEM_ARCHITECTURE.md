@@ -1,7 +1,7 @@
 # System Architecture
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Architecture document version:** 0.50
+**Architecture document version:** 0.52
 **Last updated:** 2026-12-31
 
 ## Cloud persistence addendum (0.51)
@@ -10,16 +10,21 @@ Vercel serves the Flask UI and API from one origin. The API writes the shared pr
 
 The production check confirmed the Neon health route and admin login. The database is currently empty; no live project data was inserted by deployment verification.
 
+## Storage feedback addendum (0.52)
+
+The UI labels project save/load failures with the provider name reported by the health API. A cloud project-load failure is shown to the user before browser-storage fallback, so missing cloud state is not silent.
+
 ## 1. Context and deployment boundary
 
-The browser UI is still delivered as one HTML file. It can be opened directly for browser-only operation or served by the Python/Flask local backend. In backend mode, Flask serves the HTML and JSON API from one origin, and H2 stores one project snapshot as a file database. The backend binds to loopback and has no authentication or multi-user support.
+The browser UI is still delivered as one HTML file. It can be opened directly for browser-only operation or served by Python/Flask. Local Flask binds to loopback and stores one project snapshot in H2. Vercel serves the HTML and JSON API from one origin and stores the snapshot in Neon PostgreSQL; reads and writes require the signed admin session. Neither mode provides multi-user editing.
 
 ```mermaid
 flowchart LR
   User[Administrator or timetable reader]
   App[ATC Timetable Manager<br/>single HTML file in browser]
   Backend[Python / Flask<br/>local HTTP API]
-  H2[H2 file database]
+  H2[H2 file database<br/>local]
+  Neon[Neon PostgreSQL<br/>Vercel]
   Files[Local files<br/>CSV, .fet XML, JSON backup]
   Storage[Browser localStorage<br/>optional project persistence]
   Printer[Browser print dialog]
@@ -29,7 +34,8 @@ flowchart LR
   App -->|CSV / XML / .fet / JSON download| Files
   App <-->|fallback persistence| Storage
   App <-->|same-origin project API| Backend
-  Backend <-->|local subprocess / JDBC bridge| H2
+  Backend -->|local adapter| H2
+  Backend -->|cloud adapter| Neon
   App --> Printer
   Files <-->|open exported .fet project| FET
 ```
@@ -233,5 +239,6 @@ Two student sets conflict when they are equal or one is an ancestor of the other
 | 0.48 | 2026-12-31 | Documented a semantic XML comparator for native FET save round-trips and its boundary relative to browser importer validation. |
 | 0.49 | 2026-12-31 | Documented cause-based solver diagnostics and their separation from hard-rule enforcement. |
 | 0.50 | 2026-12-31 | Documented room-to-building metadata and the building-change rule path through solver, interchange, and manual schedule checks. |
+| 0.52 | 2026-12-31 | Documented provider-aware storage errors and made the local H2/cloud Neon boundary explicit. |
 
 Related documents: [SRS](SRS.md), [SDD](SDD.md), [FET Parity Tracker](FET_PARITY_TRACKER.md), [Documentation Change Log](DOCUMENTATION_CHANGELOG.md).

@@ -1,7 +1,7 @@
 # Software Requirements Specification (SRS)
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Document version:** 0.50
+**Document version:** 0.52
 **Status:** Current implementation baseline  
 **Last updated:** 2026-12-31
 
@@ -11,13 +11,17 @@ The Vercel Flask API stores the project snapshot in Neon PostgreSQL when `DATABA
 
 Production verification: the public Vercel app returned HTTP 200, `/api/health` reported Neon PostgreSQL available, and the admin login returned HTTP 200. An authenticated project read returned 404, confirming the database was reachable and did not yet contain a saved project.
 
+## Storage feedback addendum (0.52)
+
+Save/load feedback now names the active provider reported by `/api/health` (for example, Neon or H2) instead of incorrectly labeling all failures as H2. If a cloud project load fails after identifying the provider, the app displays a warning before falling back to browser storage.
+
 ## 1. Purpose
 
 This specification records the requirements and current behavior of the ATC Timetable Manager. It is the product-facing reference for future changes. The application is intended to help an institution maintain timetable input data, generate and adjust a timetable in a browser, and exchange data with CSV and FET 7.14.2 XML files.
 
 ## 2. Scope
 
-The browser UI remains one self-contained HTML file. It can run directly in a browser with local storage, or be served by a Python/Flask backend that persists the project in an H2 file database. The local backend is single-user and binds to loopback. It does not provide user accounts, multi-user editing, or a complete implementation of every FET constraint type.
+The browser UI remains one self-contained HTML file. It can run directly in a browser with local storage, or be served by a Python/Flask backend that persists the project in local H2 or cloud Neon PostgreSQL. Cloud project access requires an admin session. The app does not provide multi-user editing or a complete implementation of every FET constraint type.
 
 Printable HTML and timetable XML exports use a FET-style report layout: one timetable grid per student set, weekdays as rows, teaching periods as columns, and each scheduled cell listing the subject, teacher, room, and duration. The XML is self-contained XHTML serialized as XML, so Chrome renders its grid without a companion stylesheet. It also carries namespaced structured activity data. CSV remains a flat activity list.
 
@@ -66,7 +70,7 @@ Status values: **Implemented** means present in the current HTML; **Partial** me
 | FR-12 | A complete valid generated schedule shall be represented in the `.fet` project using permanent starting-time and room constraints. | Implemented for supported schedule data. |
 | FR-13 | The app shall export and restore a JSON project backup including resources, activities, constraints, timetable, preferences, and student hierarchy. | Implemented |
 | FR-14 | When a user deletes a student set, descendants and activities assigned to the deleted sets shall be removed to prevent dangling references. | Implemented |
-| FR-15 | When served by the local Python backend, the app shall load the saved project from H2 at startup and save project changes, including successful file imports, after a short debounce. | Chrome loaded a seeded project, generated 12/12 activities with zero clashes, saved to H2, and restored the placements after refresh. File-import persistence still needs a successful browser round-trip. |
+| FR-15 | When served by the Python backend, the app shall load a saved project at startup and save project changes, including successful file imports, after a short debounce. Local mode uses H2; configured Vercel mode uses Neon PostgreSQL behind an admin session. | Local Chrome/H2 startup, save, and refresh restore were verified. Production Neon health and login were verified; the first authenticated project read returned 404 because no cloud project had been saved at that time. |
 | FR-16 | The Python backend shall provide health and project read/write endpoints, validate project-backup JSON, and cap request size. | Implemented |
 | FR-17 | The dashboard shall use a workspace layout with persistent sidebar, top bar, overview banner, and summary cards while preserving the existing ATC timetable content and actions. | Implemented |
 | FR-18 | Users shall be able to collapse and expand the sidebar; the choice shall persist in the browser. | Implemented |
@@ -78,6 +82,7 @@ Status values: **Implemented** means present in the current HTML; **Partial** me
 | FR-24 | Users shall be able to limit daily span and set minimum teaching days per week for teachers and student sets. | Implemented for the supported daily/weekly semantics. |
 | FR-25 | Users shall be able to set minimum daily hours for student sets, with optional empty days. | Implemented in the solver, CSV, backup, and FET adapter. |
 | FR-26 | Users shall be able to limit teacher/student-set room changes per day or week and require selected activities to use the same room when consecutive. | Implemented in solver, manual checks, CSV, backup, and FET XML paths. |
+| FR-43 | Storage errors shall identify the active provider so users can distinguish Neon/PostgreSQL failures from local H2 failures; cloud-load fallback to browser storage shall be visible. | Implemented using the provider label returned by `/api/health` and a visible warning on load failure. |
 | FR-27 | Room capacities shall be imported from and exported to FET room records, preserved in CSV/backup, and enforced when the solver selects a room. | Implemented; the ATC default is 40 when no room capacity rule exists. |
 | FR-42 | Users shall assign rooms to named buildings and limit teacher/student-set building changes per day or week; these rules shall affect solving and manual moves and round-trip through CSV, backup, and FET XML. | Implemented; native/browser round-trip with building rules is still pending. |
 | FR-28 | Users shall be able to limit the number of distinct rooms used by a selected activity group. | Implemented in solver, manual checks, CSV, backup, and FET XML paths. |
@@ -136,7 +141,7 @@ Status values: **Implemented** means present in the current HTML; **Partial** me
 
 ## 9. Backend requirements
 
-The backend serves the UI and exposes `GET /api/health`, `GET /api/project`, and `PUT /api/project`. H2 stores one current project snapshot in a CLOB. UI writes are debounced. Browser storage and downloadable JSON backups remain available when the backend is not active. This is persistence for one local project, not normalized multi-user data management.
+The backend serves the UI and exposes `GET /api/health`, `GET /api/session`, `POST /api/login`, `POST /api/logout`, `GET /api/project`, and `PUT /api/project`. Local H2 stores one current project snapshot in a CLOB; Vercel Neon PostgreSQL stores the same JSON snapshot in one row. UI writes are debounced. Browser storage and downloadable JSON backups remain available when the backend is not active. This is persistence for one shared project snapshot, not normalized multi-user data management.
 
 ## 10. Known limitations and acceptance boundary
 
@@ -195,5 +200,6 @@ The app does not currently support every FET activity, time, space, or student c
 | 0.48 | 2026-12-31 | Added a semantic native FET XML round-trip checker and updated interoperability evidence; browser reimport of the native-saved copy remains open. |
 | 0.49 | 2026-12-31 | Improved solver diagnostics with cause counts and practical next steps for activities that cannot be placed. |
 | 0.50 | 2026-12-31 | Added room-building assignments and daily/weekly teacher and student-set building-change limits across the solver, CSV, backups, manual moves, and FET XML. |
+| 0.52 | 2026-12-31 | Added provider-aware storage failure feedback and clarified Neon project save/restore as unverified until a cloud round-trip is exercised. |
 
 Related documents: [Software Design Description](SDD.md), [System Architecture](SYSTEM_ARCHITECTURE.md), [FET Parity Tracker](FET_PARITY_TRACKER.md), [Documentation Change Log](DOCUMENTATION_CHANGELOG.md).

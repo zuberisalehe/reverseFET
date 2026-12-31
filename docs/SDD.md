@@ -1,7 +1,7 @@
 # Software Design Description (SDD)
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Document version:** 0.50
+**Document version:** 0.52
 **Last updated:** 2026-12-31
 
 ## Cloud persistence addendum (0.51)
@@ -10,9 +10,13 @@ The Vercel Python runtime loads `backend.app:app` as a Flask function. With `DAT
 
 Production verification observed a successful Neon health response, a successful admin login, and a clean 404 for the initially empty project snapshot. No project data was seeded during verification.
 
+## Storage feedback addendum (0.52)
+
+The UI uses the provider name returned by the health endpoint in save and load failure messages. If a cloud project load fails after the provider is identified, the UI shows a warning before it falls back to browser storage.
+
 ## 1. Design overview
 
-The browser UI remains one HTML document with embedded CSS and JavaScript. A separate Python/Flask backend serves that file and persists an app project snapshot to H2 through a small Java source-file JDBC bridge. This avoids Python/JVM bridge wheels while keeping the HTTP service, validation, and project API in Python. When the HTML is opened directly, it continues to use browser `localStorage` and file imports/exports.
+The browser UI remains one HTML document with embedded CSS and JavaScript. A separate Python/Flask backend serves that file and persists an app project snapshot through a storage adapter: H2 via a small Java source-file JDBC bridge locally, or Neon PostgreSQL through `psycopg` in Vercel. When the HTML is opened directly, it continues to use browser `localStorage` and file imports/exports.
 
 ```mermaid
 flowchart TB
@@ -31,7 +35,9 @@ flowchart TB
   Formats <--> Browser
   UI --> Browser
   UI <-->|same-origin HTTP| API
-  API <--> H2
+  API --> Store[Storage adapter]
+  Store --> H2[Local H2]
+  Store --> Neon[Neon PostgreSQL]
 ```
 
 ## 2. Main state model
@@ -127,7 +133,7 @@ Student-set not-available times use the same day/hour range data as teacher and 
 
 Browser preferences are stored separately from the project snapshot. `saveProject` stores app project state under the `atc-fet-project` key. Persistence is best-effort: private browsing, browser policy, or storage limits can make it unavailable. A JSON project backup provides an explicit file-based alternative.
 
-When the UI is served over HTTP and `/api/health` identifies the H2 backend, startup requests `/api/project`. A successful response is passed through the same `importProjectBackup` validator used for file restore. Edits enqueue a debounced, serialized `PUT /api/project`. Successful CSV, `.fet`, and JSON file imports call `saveProject` after their validators commit the imported state, routing the new snapshot to local storage and the same H2 debounce path. Flask/H2 health, schema-valid write/read, and read after service restart passed with an isolated fixture. In Chrome, the UI loaded a project from H2, generated 12/12 placements with zero clashes, saved the project, and restored it after refresh. The matching Chrome-generated `.fet` export then imported successfully: 12 activities, 12 locked placements, and 22 constraints remained visible after a further refresh, with zero clashes. An older `.fet` referencing a teacher absent from its project was rejected before state commit. The importer initializes its category map from the app's authoritative catalog so newly added rule categories are not omitted. If the API is absent, startup continues in browser-only mode. H2 stores a single `APP_PROJECT` record with a schema version and project JSON CLOB. Python validates JSON shape and size before storage; detailed domain validation still runs in the browser when restoring the response.
+When the UI is served over HTTP and `/api/health` identifies a configured backend, startup requests `/api/project`. A successful response is passed through the same `importProjectBackup` validator used for file restore. Edits enqueue a debounced, serialized `PUT /api/project`. Successful CSV, `.fet`, and JSON file imports call `saveProject` after their validators commit the imported state, routing the new snapshot to local storage and the configured database debounce path. Local Flask/H2 health, schema-valid write/read, and read after service restart passed with an isolated fixture. In Chrome, the UI loaded a project from H2, generated 12/12 placements with zero clashes, saved the project, and restored it after refresh. Production Neon health and admin login passed; project save/restore in Neon remains unverified. The matching Chrome-generated `.fet` export then imported successfully: 12 activities, 12 locked placements, and 22 constraints remained visible after a further refresh, with zero clashes. An older `.fet` referencing a teacher absent from its project was rejected before state commit. The importer initializes its category map from the app's authoritative catalog so newly added rule categories are not omitted. If the API is absent, startup continues in browser-only mode. H2 stores a single `APP_PROJECT` record with a schema version and project JSON CLOB; Neon stores the JSON snapshot in one PostgreSQL row. Python validates JSON shape and size before storage; detailed domain validation still runs in the browser when restoring the response.
 
 Import validation should be completed using temporary candidate values before mutating the active project. FET and JSON restore paths validate referenced resources and clash conditions before committing state. New formats or fields must be included in both persistence and backup/restore paths when they are part of the project model.
 
@@ -212,5 +218,6 @@ When editing the app, inspect and update all relevant areas:
 | 0.48 | 2026-12-31 | Added a semantic XML round-trip checker for native FET 7.14.2 save compatibility and recorded its scope and limits. |
 | 0.49 | 2026-12-31 | Specified cause-based, actionable solver diagnostics for empty domains and clashes with placed lessons. |
 | 0.50 | 2026-12-31 | Added room-building metadata and building-change constraint evaluation, validation, backup, CSV, and FET XML mappings. |
+| 0.52 | 2026-12-31 | Documented provider-aware save/load errors and clarified local H2 versus cloud Neon behavior and remaining verification boundaries. |
 
 Related documents: [SRS](SRS.md), [System Architecture](SYSTEM_ARCHITECTURE.md), [FET Parity Tracker](FET_PARITY_TRACKER.md), [Documentation Change Log](DOCUMENTATION_CHANGELOG.md).
