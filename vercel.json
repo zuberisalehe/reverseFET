@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/",
+      "destination": "/atc-fet-7-14-2-ui.html"
+    }
+  ]
+}

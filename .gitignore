@@ -1,0 +1,23 @@
+# Python runtime files
+__pycache__/
+*.py[cod]
+*.venv/
+venv/
+
+# Local H2 database and runtime smoke-test artifacts
+backend/data/
+backend/.runtime-smoke/
+*.mv.db
+*.trace.db
+*.lock.db
+
+# Local environment and logs
+.env
+.env.*
+!.env.example
+*.log
+
+# OS/editor files
+.DS_Store
+Thumbs.db
+.vscode/

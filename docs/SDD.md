@@ -1,0 +1,210 @@
+# Software Design Description (SDD)
+
+**Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
+**Document version:** 0.50
+**Last updated:** 2026-12-31
+
+## 1. Design overview
+
+The browser UI remains one HTML document with embedded CSS and JavaScript. A separate Python/Flask backend serves that file and persists an app project snapshot to H2 through a small Java source-file JDBC bridge. This avoids Python/JVM bridge wheels while keeping the HTTP service, validation, and project API in Python. When the HTML is opened directly, it continues to use browser `localStorage` and file imports/exports.
+
+```mermaid
+flowchart TB
+  UI[Views and event handlers]
+  State[In-memory state: L, acts, C, LS, studentMeta, S]
+  Rules[Clash and constraint helpers]
+  Solver[Client-side search engine]
+  Formats[CSV, JSON backup, timetable XML, FET XML]
+  Browser[Browser APIs: File, Blob, localStorage, print]
+  API[Python Flask API]
+  H2[H2 file database]
+  UI <--> State
+  State --> Rules
+  Rules <--> Solver
+  State <--> Formats
+  Formats <--> Browser
+  UI --> Browser
+  UI <-->|same-origin HTTP| API
+  API <--> H2
+```
+
+## 2. Main state model
+
+The constraint evaluator calculates consecutive occupied-hour excess and daily span per day for teachers and overlapping student sets. Candidate placements add weighted penalties or are rejected at 100%; complete imported/backup schedules and manual moves use the same rule semantics. Group helpers couple activity starts by time, day, or hour. Minimum-day and daily-hour rules are finalized against complete schedules.
+
+| Name | Shape and responsibility |
+|---|---|
+| `L` | Resource lists: `days`, `hours`, `subj`, `teach`, `stud`, `room`, and `tags`. |
+| `studentMeta` | Student-set map keyed by set name. Each entry contains `{ parent, type, count }`. `type` is `Year`, `Group`, or `Subgroup`. |
+| `acts` | Activity records `{ id, te, su, tg, st, du, on }`. |
+| `C` | Constraint category map. Rule arrays carry target, human-readable rule, weight, active flag, and optional time range. |
+| `LS` | Placed lessons `{ id, d, h, t, te, r, k, tg, n, st, lock }`. |
+| `S` | UI and run state: active view, language/theme, selected items, solver progress, and institution/mode. |
+
+Names are used as references across records. Renaming is not a generalized operation; CSV imports replace a module list and may require downstream activity data to be re-imported.
+
+## 3. Student hierarchy and conflict semantics
+
+`studentSetsOverlap(a, b, meta)` returns true for an identical set or where either set is an ancestor of the other. This is used by clash detection, solver placement checks, timetable filtering, backup validation, and FET locked-placement validation. Student CSV import validates parent existence, supported parent/child type transitions, non-negative student counts, and cycles before replacing the hierarchy.
+
+The FET XML importer walks direct nested `Year`, `Group`, and `Subgroup` elements under `Students_List`. The exporter reconstructs that tree from `studentMeta`, emits roots, and nests child sets under their declared parents. The importer preserves hierarchy and supported student max-gap rules; unsupported active constraints cause the whole import to fail before state replacement.
+
+## 4. Solver design
+
+The solver builds feasible time/room candidates for active activities, checks hard conflicts and modeled availability, considers gap/minimum-days rules, orders constrained activities, and searches with backtracking plus recovery heuristics. The search runs in chunks so the browser can update progress and respond to the user. A best partial placement can be retained when a complete schedule cannot be found. Diagnostics report why remaining activities have no currently usable choice.
+
+The solver is a JavaScript implementation for this app. It is not the native FET engine and does not implement the full FET constraint catalogue. Its output is “complete” only relative to the app's modeled hard rules. Review every partial result and validate important `.fet` output in FET itself.
+
+Teacher and student-set maximum-hours-per-day rules calculate per-day excess. Teacher hours sum activity durations. Student-set hours use the occupied-hour union across the target set and its descendants, so simultaneous lessons assigned to sibling subgroups do not count the same clock hour more than once for an ancestor rule. A 100% rule blocks a candidate; lower weights add a solver penalty.
+
+Teacher minimum hours per day adds a soft penalty during search and validates hard (100%) rules once all active activities are placed. `Allow_Empty_Days=true` skips days with no teacher lessons; false requires the minimum even on empty days. CSV stores this flag in `allow_empty_days`. The FET adapter maps the rule to `ConstraintTeacherMinHoursDaily`.
+
+Activity preferred starting-time rules store the target activity ID and exact day/hour. The solver penalizes a mismatch by the rule weight, or rejects it at 100%. CSV uses `category=Activity preferred start`, activity ID in `target`, and `day`/`start_hour`; FET maps to `ConstraintActivityPreferredStartingTime` with `Permanently_Locked=false`. Permanent FET locks remain schedule placements. The current data model accepts one exact preferred slot per row and does not model a list of alternative slots as one combined constraint.
+
+Activity preferred-room rules store activity ID and one or more eligible preferred rooms. Solver candidates outside the list receive a weight-scaled penalty, or are rejected at 100%. CSV uses `category=Activity preferred room`, activity ID in `target`, and `preferred_rooms` (pipe-separated; `preferred_room` is accepted for a single room). FET import accepts `ConstraintActivityPreferredRoom` and `ConstraintActivityPreferredRooms`; export chooses the singular or plural form based on list size. Permanent room locks remain encoded as schedule placements. The legacy `ConstraintActivityPreferredStartingTimes` list form is also imported into the app's activity slot-set model.
+
+Teacher and student-set room-change rules accept `N / day` or `N / week` in CSV and project data. The solver computes per-day excess or aggregate weekly excess, applies hard and weighted behavior, and carries the scope into manual move and restored-backup validation. FET import/export uses the corresponding `ConstraintTeacherMaxRoomChangesPerDay/Week` and `ConstraintStudentsSetMaxRoomChangesPerDay/Week` families.
+
+Room-building assignments are stored as room/building pairs in the `Room buildings` category and emitted in each FET `Room` record; unique non-empty names are emitted in `Buildings_List`. Teacher and student-set building-change rules use the same day/week limit model as room changes, comparing the building field of consecutive lessons. Solver scoring, complete-schedule validation, manual move checks, CSV import, backup validation, and the four supported FET daily/weekly building-change constraint types share this behavior. Browser/native FET round-trip for a project containing these new rules remains to be verified.
+
+Grouped activity preferred-time rules store optional teacher, student-set, subject, activity-tag, and duration selectors with a shared day/hour slot list. Empty selectors match all values; student-set matching includes descendants. The solver applies a weight-scaled penalty or rejects starts outside the slot set at 100%. CSV stores selectors in `teacher_name`, `students_name`, `subject_name`, `activity_tag_name`, and `duration`, with `preferred_slots` encoded as `Day :: Hour` pairs separated by `|`. FET maps the rule to `ConstraintActivitiesPreferredTimeSlots`; backup validation preserves selectors and slots and checks hard constraints against placed activities.
+
+Activities-end-students-day rules use the same optional teacher, student-set, subject, and activity-tag selectors. A matching activity violates the rule when another activity for overlapping students starts at or after its end on the same day. Incremental solver scoring counts newly introduced violations; 100% rules reject those placements. Manual moves and restored backups run the same check. CSV stores the filters in the shared constraint columns, and FET maps them to `ConstraintActivitiesEndStudentsDay`.
+
+Activities-begin-students-day uses the same selector scope and counts a violation when another lesson for overlapping students occurs earlier on that day. Activities-begin/end-teachers-day count earlier/later lessons for the same teacher around a matching activity. These rules use the same weighted incremental scoring, compulsory-placement, manual-move, and backup checks as the student end-of-day rule. Their FET forms are `ConstraintActivitiesBeginStudentsDay`, `ConstraintActivitiesBeginTeachersDay`, and `ConstraintActivitiesEndTeachersDay`.
+
+Individual activity start/end day constraints reuse the boundary violation evaluator with an activity-ID selector. The FET adapter maps the four cases to `ConstraintActivityBeginsStudentsDay`, `ConstraintActivityEndsStudentsDay`, `ConstraintActivityBeginsTeachersDay`, and `ConstraintActivityEndsTeachersDay`.
+
+Grouped activity constraints preserve two or three activity IDs in `spec.ids`. A rule is satisfied only when every member is placed on the same day and each member starts immediately after the prior member's duration. The solver evaluates the rule once all members are placed, which supports soft penalties and compulsory backtracking. CSV uses comma-separated IDs in `target`; FET imports legacy and current two/three activity grouped nodes and exports the current `ConstraintTwoActivitiesGrouped` or `ConstraintThreeActivitiesGrouped` node.
+
+Activities-not-overlapping rules store two or more activity IDs. The solver counts overlapping pairs within the set, applies the weight to new overlaps, and rejects them at 100%. Manual moves and backup restoration run the same pair check. FET uses `ConstraintActivitiesNotOverlapping` with `Number_of_Activities` and repeated `Activity_Id` elements.
+
+Complete-overlap-or-separate rules store a group of activity IDs. For each pair, no overlap is allowed unless both lessons share the same day, start hour, and duration. The solver scores new partial overlaps and rejects them at 100%; manual moves and backup/FET locked placements run the same check. CSV stores the activity IDs in `target`. FET uses `ConstraintActivitiesOverlapCompletelyOrDoNotOverlap` with `Number_of_Activities` and repeated `Activity_Id` elements.
+
+Maximum-simultaneity rules store an activity-ID set, a maximum, and selected day/hour slots. The solver counts the selected activities that occupy each selected slot, sums excess above the maximum, and applies weighted or compulsory behavior. The same calculation checks manual moves and backup/locked placements. FET uses `ConstraintActivitiesMaxSimultaneousInSelectedTimeSlots`.
+
+Minimum-simultaneity rules use the same selected activity and time-slot scope. After all selected activities are placed, the solver adds a deficit when a selected slot has fewer activities than the minimum; empty slots are skipped when `Allow_Empty_Slots=true`. FET uses `ConstraintActivitiesMinSimultaneousInSelectedTimeSlots`.
+
+Maximum and minimum occupied-slot rules count distinct selected day/hour cells occupied by any member activity, including cells inside multi-hour activities. The maximum rule applies an excess penalty; the minimum rule applies a deficit only after every selected activity has been placed. Both honor hard weights during search, locked-placement checks, manual moves, and backup restoration. CSV stores selected cells in `preferred_slots` as `Day :: Hour` values and the limit in `rule`. FET maps the rules to `ConstraintActivitiesOccupyMaxTimeSlotsFromSelection` and `ConstraintActivitiesOccupyMinTimeSlotsFromSelection` with repeated `Selected_Time_Slot` elements containing `Selected_Day` and `Selected_Hour`.
+
+Minimum-gap rules store two or more activity IDs and a minimum number of free hours between each same-day pair. A pair with zero free hours is accepted when `Consecutive_If_Same_Day=true`. Search, manual moves, restored projects, and locked imports evaluate the same gap excess. CSV stores IDs in `target`, the required gap count in `rule`, and the consecutive flag in `consecutive_if_same_day`; FET uses `ConstraintMinGapsBetweenActivities`.
+
+Break times are stored as `Break times` rules with a day/hour pair, `All` target, and compulsory 100% weight. The solver rejects any activity whose duration overlaps a break slot. Manual moves, imported locked placements, and restored backups are checked against the same rule. CSV uses `day` and `start_hour`; FET serializes all active slots in one `ConstraintBreakTimes` node.
+
+Same-start groups store the member activity IDs in `spec.ids`. Search requires every placed member of a 100% group to have the same day and start hour; lower weights add a penalty when a member differs from already placed peers. FET uses `ConstraintActivitiesSameStartingTime`. CSV represents the group as comma-separated IDs in `target`. A hard group's manual moves and restored schedules are validated. This does not create one compound activity, so member activities still require independent room/resource assignments and can fail if their own clashes make simultaneity impossible.
+
+Preferred room-set rules apply by subject, activity tag, or an exact subject/tag pair. They store a room list and FET XML form in `spec`; candidate rooms outside a rule's list incur that rule's weight, while a 100% rule filters those rooms out. CSV uses `preferred_rooms` with `|` separators; subject/tag pair targets use `Subject :: ActivityTag`. FET's single-room and plural-room node forms are preserved on import/export.
+
+Teacher and student-set home-room rules use one or more rooms and apply to activities for the teacher or matching student set/descendants. If any activity/subject/tag preferred-room rule applies, those preferred-room rules take precedence and home-room rules are skipped for that activity. Home-room weights and single/list node type are preserved; FET 7.14 list nodes use `Number_of_Home_Rooms` and `Home_Room` (legacy `Preferred_Room` is accepted on import). CSV uses `Teacher home rooms` or `Students home rooms` and the `preferred_rooms` field.
+
+Activity preferred time-slot sets hold exact `(day,hour)` pairs. A candidate outside the list receives the constraint weight as penalty, or is rejected at 100%; FET serializes `ConstraintActivityPreferredTimeSlots` with `Preferred_Time_Slot` children. CSV uses `preferred_slots` with `Day :: Hour` pairs separated by `|`. Teacher maximum gaps supports day and week units, and student-set maximum days counts distinct occupied days with hierarchy-aware scope.
+
+Student-set not-available times use the same day/hour range data as teacher and room unavailability. A rule attached to a Year or Group applies to activities assigned to that set or its descendants. FET import/export uses `ConstraintStudentsSetNotAvailableTimes`; the app treats availability rules as compulsory. Teacher maximum days per week counts distinct occupied days and supports the FET weight as a hard limit or soft penalty.
+
+## 5. Import and export design
+
+### 5.1 CSV
+
+`moduleCSV` creates downloadable templates/data. `parseCSV` parses quoted CSV cells. `importModuleCSV` validates the selected module before committing it. Student CSV uses `name,type,parent,count`; a name-only student CSV remains accepted and initializes root Years with a default count. The app also handles institution, activities, and constraint CSV data.
+
+### 5.2 FET 7.14.2 XML
+
+`importFetProject` checks XML well-formedness, root/version, required lists, references, activities, known constraints, and any imported locked placements. It does not partially load an unsupported active constraint set.
+
+`buildFetXML` writes the FET 7.14.2 project structure. It serializes resources, nested student sets, activities, supported time/space constraints, and permanent placement constraints when the app has a complete valid schedule. It does not emit unsupported FET constructs.
+
+### 5.3 Other timetable outputs
+
+`downloadTimetable` creates a flat CSV, a printable FET-style HTML report, and a self-contained XHTML document serialized as XML. Chrome renders the XML as one weekday-by-period grid per student set without a sidecar file. A hidden `atc:Source_Data` block preserves namespaced activity records with ID, day, hour, duration, subject, teacher, student set, room, and tag. This remains distinct from FET project `.fet` XML. Project backup JSON includes all app state needed by the restore path, including student hierarchy.
+
+## 6. Persistence and validation
+
+Browser preferences are stored separately from the project snapshot. `saveProject` stores app project state under the `atc-fet-project` key. Persistence is best-effort: private browsing, browser policy, or storage limits can make it unavailable. A JSON project backup provides an explicit file-based alternative.
+
+When the UI is served over HTTP and `/api/health` identifies the H2 backend, startup requests `/api/project`. A successful response is passed through the same `importProjectBackup` validator used for file restore. Edits enqueue a debounced, serialized `PUT /api/project`. Successful CSV, `.fet`, and JSON file imports call `saveProject` after their validators commit the imported state, routing the new snapshot to local storage and the same H2 debounce path. Flask/H2 health, schema-valid write/read, and read after service restart passed with an isolated fixture. In Chrome, the UI loaded a project from H2, generated 12/12 placements with zero clashes, saved the project, and restored it after refresh. The matching Chrome-generated `.fet` export then imported successfully: 12 activities, 12 locked placements, and 22 constraints remained visible after a further refresh, with zero clashes. An older `.fet` referencing a teacher absent from its project was rejected before state commit. The importer initializes its category map from the app's authoritative catalog so newly added rule categories are not omitted. If the API is absent, startup continues in browser-only mode. H2 stores a single `APP_PROJECT` record with a schema version and project JSON CLOB. Python validates JSON shape and size before storage; detailed domain validation still runs in the browser when restoring the response.
+
+Import validation should be completed using temporary candidate values before mutating the active project. FET and JSON restore paths validate referenced resources and clash conditions before committing state. New formats or fields must be included in both persistence and backup/restore paths when they are part of the project model.
+
+`tools/verify_fet_roundtrip.py` compares an ATC-generated FET 7.14.2 file with a copy saved by native FET. It normalizes known teacher-name and preferred-start field aliases plus empty optional fields, then checks resources, activities, time constraints, and space constraints. This verifies XML data preservation; it does not execute the browser importer or certify unsupported FET features.
+
+## 7. UI and interaction design
+
+The visual baseline follows the user-provided workspace screenshot: fixed dark sidebar, workspace top bar, overview banner, and metric cards. Existing ATC data, workflow, and export actions remain in the content area. The sidebar collapse state is stored in browser preferences and changes the workspace grid width. CSS variables drive Crisp Sky Light (default) and Dark mode. English/Kiswahili selection is stored as a preference in the top bar. The top-bar theme control toggles between the two themes. The workspace search routes to a matching module or filters activities. Timetable blocks are selected by click; selecting a free slot requests a move. A locked lesson cannot be moved until unlocked. Toasts provide brief inline status; the app does not rely on modal pop-ups.
+
+## 8. Error handling
+
+- CSV parsing and validation errors identify missing columns, invalid values, or row numbers where available.
+- FET import reports unsupported active constraint names and makes no project change for rejected files.
+- Backup restore validates resource references, schedule collisions, and hierarchy before commit.
+- Solver partial results remain visible with placement diagnostics rather than being labeled complete.
+- An activity with an empty domain reports counts by break, teacher/student/room unavailability, and room capacity, then suggests relevant setup changes. Activities blocked by already placed lessons name the conflicting teacher, student set, or room. Other partial-search failures name matching compulsory rules when available.
+- Storage failures are tolerated; explicit backup export remains available.
+
+## 9. Change impact checklist
+
+When editing the app, inspect and update all relevant areas:
+
+1. State model and local persistence (`L`, `studentMeta`, `acts`, `C`, `LS`, `S`).
+2. Relevant CSV template, parser, validation, and import/export mappings.
+3. FET import/export mappings and supported-constraint validation.
+4. Solver, clash detection, timetable editing, and backup validation.
+5. English and Kiswahili UI text, accessibility labels, and both themes where UI changes.
+6. SRS requirements/status, this SDD, architecture diagrams, and `DOCUMENTATION_CHANGELOG.md`.
+7. Record checks performed and any limitation that remains; never mark an unverified capability complete.
+8. Keep Python dependencies in `backend/requirements.txt` and the H2 jar configurable through `H2_JAR`; do not commit generated database files or a local virtual environment.
+
+## 10. Revision record
+
+| Version | Date | Change |
+|---|---|---|
+| 0.2 | 2026-12-30 | Initial maintained design baseline, including hierarchy-aware student model, browser-only solver and format boundaries. |
+| 0.3 | 2026-12-30 | Added Python/Flask API, H2 CLOB project persistence, startup restore and debounced save design. |
+| 0.4 | 2026-12-31 | Documented screenshot-guided workspace dashboard, top-bar search, Sky Light default, and Dark mode toggle. |
+| 0.5 | 2026-12-31 | Added persistent sidebar collapse behavior and moved language control into the top bar to keep it available while collapsed. |
+| 0.6 | 2026-12-31 | Documented max-hours-per-day rule evaluation and FET/CSV mapping, and linked the weighted FET parity tracker. |
+| 0.7 | 2026-12-31 | Documented inherited student-set unavailability and teacher maximum-days-per-week evaluation and serialization. |
+| 0.8 | 2026-12-31 | Documented teacher minimum-hours-per-day semantics, hard complete-schedule validation, CSV flag, and FET XML mapping. |
+| 0.9 | 2026-12-31 | Documented activity preferred starting-time scoring, hard-rule checks, CSV columns, and FET XML serialization/import. |
+| 0.10 | 2026-12-31 | Documented activity preferred-room solver scoring, hard checks, CSV field, backup validation, and FET mapping. |
+| 0.11 | 2026-12-31 | Documented break-time representation, solver and move checks, CSV fields, backup validation, and FET XML mapping. |
+| 0.12 | 2026-12-31 | Documented same-start group representation, search scoring, hard checks, CSV IDs, and FET mapping. |
+| 0.13 | 2026-12-31 | Documented subject, tag, and subject/tag preferred-room-set semantics and XML/CSV mapping. |
+| 0.14 | 2026-12-31 | Documented home-room scope, hierarchy matching, preferred-room override, and FET 7.14 XML fields. |
+| 0.15 | 2026-12-31 | Documented preferred-time-slot lists, daily teacher gap rules, and student maximum-days rules. |
+| 0.16 | 2026-12-31 | Documented continuous-hour rule scoring, hard checks, manual-move validation, and FET/CSV/backup mapping. |
+| 0.17 | 2026-12-31 | Documented preferred activity days, day/hour groups, max span, weekly minimum days, and student-set minimum daily hours. |
+| 0.18 | 2026-12-31 | Documented daily room-change scoring/validation and consecutive same-room activity grouping. |
+| 0.19 | 2026-12-31 | Documented room capacity lookup, candidate filtering, and FET/CSV/backup serialization. |
+| 0.20 | 2026-12-31 | Documented activity-group distinct-room counting, solver penalties/hard checks, serialization, and the weighted 70% estimate. |
+| 0.21 | 2026-12-31 | Documented activity preferred-room sets, legacy preferred-time list import, daily/weekly room-change enforcement and interchange, and the weighted 72% estimate. |
+| 0.22 | 2026-12-31 | Documented grouped activity preferred-time filters and their solver, CSV, backup, and FET adapter behavior; parity estimate is 75%. |
+| 0.23 | 2026-12-31 | Documented student-day-end rule matching, incremental scoring, hard validation, serialization, and the weighted 77% estimate. |
+| 0.24 | 2026-12-31 | Documented student-day-start and teacher-day-end matching and validation; weighted estimate is 79%. |
+| 0.25 | 2026-12-31 | Documented teacher-day-start matching and validation; weighted estimate is 80%. |
+| 0.26 | 2026-12-31 | Documented individual activity day-boundary rules and the weighted 81% estimate. |
+| 0.27 | 2026-12-31 | Documented consecutive two/three activity grouping and the weighted 82% estimate. |
+| 0.28 | 2026-12-31 | Documented selected activity non-overlap scoring, validation, interchange, and the weighted 83% estimate. |
+| 0.29 | 2026-12-31 | Documented selected-slot activity simultaneity limits and the weighted 84% estimate. |
+| 0.30 | 2026-12-31 | Documented minimum selected-slot simultaneity and `Allow_Empty_Slots`; weighted estimate is 85%. |
+| 0.31 | 2026-12-31 | Documented minimum same-day activity gaps and consecutive-if-same-day semantics; weighted estimate is 86%. |
+| 0.32 | 2026-12-31 | Recorded the native FET baseline XML inspection; no parity score change because ATC output round-trip is pending. |
+| 0.33 | 2026-12-31 | Added activity-group maximum/minimum occupied-slot evaluation and CSV/FET/backup/manual validation mappings; estimate is 90%. |
+| 0.34 | 2026-12-31 | Added complete-overlap-or-separate activity group evaluation and CSV/FET/backup/manual validation mappings; estimate is 91%. |
+| 0.35 | 2026-12-31 | Replaced JayDeBeApi/JPype with a Java source-file JDBC bridge used by Flask and H2, removing two Python runtime dependencies. |
+| 0.36 | 2026-12-31 | Verified the persistent H2 JDBC bridge with Flask health, empty-project read, validated project write, and read-back; documented Java 17+ runtime. |
+| 0.37 | 2026-12-31 | Verified bridge restart persistence and UI serving; revised the parity rubric to account for unsupported FET interchange coverage. |
+| 0.38 | 2026-12-31 | Recorded native FET opening evidence and live solver state; browser-to-loopback integration was blocked by process network isolation. |
+| 0.39 | 2026-12-31 | Revalidated the live browser solver on the current 14-activity project (14 placed, zero hard conflicts) and documented the 97% weighted parity estimate. |
+| 0.40 | 2026-12-31 | Recorded native FET 7.14.2 opening of the exact current ATC export and its 14/14 activity, 28/28 duration report. Native save/reimport and broader FET constraint support remain pending. |
+| 0.41 | 2026-12-31 | Successful file imports now invoke shared local-storage and H2 persistence after validation and commit; live browser-to-H2 import persistence remains unverified. |
+| 0.42 | 2026-12-31 | Verified Flask/H2 health, project write/read, and read persistence after service restart using an isolated fixture; browser-driven import remains unverified. |
+| 0.43 | 2026-12-31 | Verified Chrome H2 startup, 12/12 zero-clash solve, project save, and timetable restore after refresh. Recorded safe rejection of a mismatched old `.fet`; matching-project UI reimport remains open. |
+| 0.44 | 2026-12-31 | Fixed FET importer category initialization and verified matching Chrome export/import plus H2 save and refresh restore for 12 activities, 12 locked placements, and 22 constraints. |
+| 0.45 | 2026-12-31 | Opened the matching Chrome export in native FET 7.14.2, verified 12 activities and 24 duration units, and saved a native `.fet` copy in the workspace. |
+| 0.46 | 2026-12-31 | Updated FET constraint field adapters for native-saved `<Teacher>`, `<Day>`, and `<Hour>` tags while preserving legacy import compatibility. |
+| 0.47 | 2026-12-31 | Added a document-level drop handler for `.fet` projects and JSON backups; the handler shares the existing import validation, save, and render path. |
+| 0.48 | 2026-12-31 | Added a semantic XML round-trip checker for native FET 7.14.2 save compatibility and recorded its scope and limits. |
+| 0.49 | 2026-12-31 | Specified cause-based, actionable solver diagnostics for empty domains and clashes with placed lessons. |
+| 0.50 | 2026-12-31 | Added room-building metadata and building-change constraint evaluation, validation, backup, CSV, and FET XML mappings. |
+
+Related documents: [SRS](SRS.md), [System Architecture](SYSTEM_ARCHITECTURE.md), [FET Parity Tracker](FET_PARITY_TRACKER.md), [Documentation Change Log](DOCUMENTATION_CHANGELOG.md).

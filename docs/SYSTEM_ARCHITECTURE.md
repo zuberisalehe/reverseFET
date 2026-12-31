@@ -1,0 +1,231 @@
+# System Architecture
+
+**Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
+**Architecture document version:** 0.50
+**Last updated:** 2026-12-31
+
+## 1. Context and deployment boundary
+
+The browser UI is still delivered as one HTML file. It can be opened directly for browser-only operation or served by the Python/Flask local backend. In backend mode, Flask serves the HTML and JSON API from one origin, and H2 stores one project snapshot as a file database. The backend binds to loopback and has no authentication or multi-user support.
+
+```mermaid
+flowchart LR
+  User[Administrator or timetable reader]
+  App[ATC Timetable Manager<br/>single HTML file in browser]
+  Backend[Python / Flask<br/>local HTTP API]
+  H2[H2 file database]
+  Files[Local files<br/>CSV, .fet XML, JSON backup]
+  Storage[Browser localStorage<br/>optional project persistence]
+  Printer[Browser print dialog]
+  FET[Native FET 7.14.2<br/>optional external validation]
+  User -->|clicks and data entry| App
+  Files -->|import| App
+  App -->|CSV / XML / .fet / JSON download| Files
+  App <-->|fallback persistence| Storage
+  App <-->|same-origin project API| Backend
+  Backend <-->|local subprocess / JDBC bridge| H2
+  App --> Printer
+  Files <-->|open exported .fet project| FET
+```
+
+## 2. Logical architecture
+
+```mermaid
+flowchart TB
+  subgraph Browser[Browser process]
+    Presentation[Presentation layer<br/>views, theme, language, event delegation]
+    AppState[Application state<br/>resources, activities, rules, placements]
+    Domain[Domain services<br/>validation, hierarchy, clashes, daily and continuous-hour rules]
+    Engine[Timetable engine<br/>candidate generation, scoring, search, diagnostics]
+    Adapters[Format adapters<br/>CSV, FET XML, timetable XML, project JSON]
+    Platform[Browser platform APIs<br/>File input, Blob/download, localStorage, print]
+    Presentation <--> AppState
+    AppState <--> Domain
+    Domain <--> Engine
+    AppState <--> Adapters
+    Presentation --> Platform
+    Adapters <--> Platform
+  end
+  subgraph LocalService[Local backend process]
+    Flask[Python Flask<br/>UI host and JSON API]
+    Bridge[Java source-file JDBC bridge]
+    H2[H2 file database]
+    Flask --> Bridge --> H2
+  end
+  Human[User] --> Presentation
+  InputFiles[CSV / FET / backup files] <--> Adapters
+  Platform <--> Device[User device]
+  Presentation <-->|same-origin HTTP| Flask
+```
+
+## 3. Component responsibilities
+
+| Component | Responsibility | Main implementation areas |
+|---|---|---|
+| Presentation | Screenshot-guided workspace dashboard, persistent/collapsible sidebar and top bar, module views, Sky/Dark and language controls, workspace search, timetable grid, inline feedback. | View functions, delegated action handlers, CSS. Sidebar state is kept in browser preferences. |
+| Application state | Holds the current institution, resources, constraints, activities, schedule, preferences, and solver progress. | `L`, `studentMeta`, `acts`, `C`, `LS`, `S`. |
+| Domain services | Resource references, student ancestry/overlap, clash checks, teacher/student/room availability, break slots, same-start and complete-overlap activity groups, subject/tag room preference sets and teacher/student home rooms, gap/day limits, preferred time-slot lists, occupied-slot group limits, daily maximum-hours, teacher/student maximum-days, minimum-hours, and exact activity time/room preferences. | Helpers including `studentSetsOverlap`, `clash`, `overlapsBreak`, `sameStartGroupsFor`, `activitiesCompleteOverlapViolations`, `preferredRoomRulesFor`, `preferredSlotRuleAllows`, `activitiesMaxOccupiedSlotsExcess`, `activitiesMinOccupiedSlotsDeficit`, `dailyHoursFor`, `maxDaysExcess`, and rule scoring. |
+| Timetable engine | Candidate generation, ranking, search, progress, recovery, and partial-result diagnostics. | Solver functions and scheduler callbacks. |
+| CSV adapter | Download module data/templates and parse/validate module imports. | `moduleCSV`, `parseCSV`, `importModuleCSV`. |
+| FET adapter | Read supported FET 7.14.2 projects and generate FET project XML. | `importFetProject`, `buildFetXML`. |
+| Timetable/backup adapters | Export a FET-style per-student-set HTML grid, flat CSV, self-contained grid XHTML/XML, and project backup; validate backup restore. | `timetableHTML`, `timetableCSV`, `timetableXML`, `downloadTimetable`. |
+| Browser platform adapter | File selection, file download, optional browser persistence, printing. | File input, Blob/object URL, localStorage, print APIs. |
+| Python HTTP service | Serves the HTML, provides health and project endpoints, validates the backup envelope and enforces payload size. | `backend/app.py`. |
+| H2 persistence adapter | Opens a JDBC connection and reads/writes the single project snapshot row. | `backend/H2Bridge.java`, launched by `backend/app.py` with the H2 JDBC jar. |
+
+## 4. Data flow: generation and export
+
+```mermaid
+sequenceDiagram
+  actor User
+  participant UI as Browser UI
+  participant State as Project state
+  participant Rules as Rule and clash checks
+  participant Solver as JavaScript solver
+  participant Export as Format adapter
+  User->>UI: Start solver
+  UI->>State: Read active activities and rules
+  UI->>Solver: Build domains and search
+  loop Candidate placements
+    Solver->>Rules: Check resources, hierarchy, time rules
+    Rules-->>Solver: Allowed / blocked and score
+    Solver-->>UI: Progress and best placement
+  end
+  Solver-->>State: Complete or partial schedule
+  User->>UI: Request export
+  UI->>Export: Serialize selected format
+  Export-->>User: Browser file download or print view
+```
+
+## 4.1 Data flow: backend startup and autosave
+
+```mermaid
+sequenceDiagram
+  participant Browser as Browser UI
+  participant Flask as Python Flask
+  participant H2 as H2 database
+  Browser->>Flask: GET /api/health
+  Flask->>H2: SELECT 1
+  H2-->>Flask: Connected
+  Flask-->>Browser: H2 status
+  Browser->>Flask: GET /api/project
+  Flask->>H2: Read default project CLOB
+  H2-->>Flask: Project JSON or no row
+  Flask-->>Browser: JSON or 404
+  Note over Browser: Validate restore in app, then debounce edits
+  Browser->>Flask: PUT /api/project (project backup JSON)
+  Flask->>H2: MERGE default project row
+  H2-->>Flask: Commit
+  Flask-->>Browser: Saved
+```
+
+## 5. Data flow: FET import and safety boundary
+
+```mermaid
+flowchart TD
+  A[Select .fet file] --> B[Parse XML and verify FET version]
+  B --> C[Read resources and nested student hierarchy]
+  C --> D[Validate activities and references]
+  D --> E[Inspect active constraints]
+  E -->|all supported| F[Validate locked placements and clashes]
+  E -->|unsupported active rule| X[Reject import with reason]
+  F -->|valid| G[Commit project state]
+  F -->|invalid| X
+```
+
+The FET importer is intentionally fail-closed for active unsupported constraint types. It must not silently drop a rule and present the resulting project as equivalent. `.fet` export uses only the application's supported data and constraints; validate interoperability in native FET when a release depends on it.
+
+The dependency-free `tools/verify_fet_roundtrip.py` compares ATC export and native-saved XML after normalizing known aliases. It checks data preservation at the XML layer and reports that browser import was not exercised; UI import and broader supported-constraint coverage remain separate verification gates.
+
+Solver failure diagnostics inspect the legal time-room domain before reporting an empty-domain cause. They count blocked candidate combinations for breaks, teacher/student/room unavailability, and capacity, then name schedule-conflicting resources or relevant compulsory rules when the search remains incomplete. This gives users repair guidance without relaxing their hard constraints.
+
+Room buildings are represented in the shared constraint map as room-to-building metadata. FET export writes the distinct names to `Buildings_List` and the assignment to each room. Solver and manual validation use this mapping when evaluating teacher/student-set maximum building changes per day or week; CSV, JSON backup, and FET import/export carry the same rule scope.
+
+## 6. Student-set relationship
+
+```mermaid
+flowchart TD
+  Y[Year] --> G1[Group A]
+  Y --> G2[Group B]
+  G1 --> S1[Subgroup A1]
+  G1 --> S2[Subgroup A2]
+  S1 -. overlaps for scheduling .- Y
+  S1 -. overlaps for scheduling .- G1
+```
+
+Two student sets conflict when they are equal or one is an ancestor of the other. Sibling groups/subgroups do not overlap under the current model. A timetable view for a parent includes placements assigned to its descendants.
+
+## 7. Trust boundaries and operational considerations
+
+- Imported files are untrusted input and must be parsed and validated before project mutation.
+- The optional backend uses loopback HTTP and local H2 file storage; it does not expose a remote service.
+- Browser `localStorage` is device/browser-specific and can be cleared or unavailable; JSON project backup is the portable recovery path.
+- Downloaded files may contain institution and timetable information. File handling and sharing remain the user's responsibility.
+- Large search spaces may consume browser time; solver work is chunked for UI responsiveness, but performance depends on activity count, resource count, and constraints.
+
+## 8. Architecture decisions and limitations
+
+| Decision | Reason / consequence |
+|---|---|
+| One self-contained HTML UI plus an optional Python backend | Preserves direct file use while enabling H2 persistence; backend users need Python, Flask, Java 17+, and H2. |
+| Client-side JavaScript solver | Runs without a server; not native FET and supports only the modeled constraint subset. |
+| String names as resource keys | Simple CSV and UI handling; renames and duplicate names must be handled carefully. |
+| Explicit FET constraint whitelist | Prevents silent loss of unsupported active constraints; reduces the range of accepted `.fet` files. |
+| Browser local storage plus JSON backup | Convenient persistence with explicit portable backup; no multi-user synchronization. |
+| Store one project JSON CLOB in H2 | Uses the app's validated backup contract and keeps current features compatible; not optimized for reporting or multiple projects. |
+
+## 9. Revision record
+
+| Version | Date | Change |
+|---|---|---|
+| 0.2 | 2026-12-30 | Initial architecture record for the current HTML implementation and student hierarchy changes. |
+| 0.3 | 2026-12-30 | Added Python/Flask local service, H2 storage, same-origin API, and startup/autosave flow. |
+| 0.4 | 2026-12-31 | Updated presentation architecture for screenshot-guided dashboard, top-bar search, Sky default, and Dark mode toggle. |
+| 0.5 | 2026-12-31 | Added persisted sidebar collapse state and top-bar language control. |
+| 0.6 | 2026-12-31 | Added maximum-hours-per-day constraint handling to the solver and FET interchange flow. |
+| 0.7 | 2026-12-31 | Added student-set unavailability and teacher maximum-days-per-week handling to the solver and FET interchange flow. |
+| 0.8 | 2026-12-31 | Added teacher minimum-hours-per-day constraint through solver scoring/final validation and CSV/FET adapters. |
+| 0.9 | 2026-12-31 | Added activity preferred starting-time processing through import, solver scoring/hard validation, backup validation, CSV, and FET export. |
+| 0.10 | 2026-12-31 | Added activity preferred-room processing through solver candidate scoring/hard checks, CSV, project backup, and FET XML. |
+| 0.11 | 2026-12-31 | Added break-time enforcement in placement/search/restore paths and CSV/FET serialization. |
+| 0.12 | 2026-12-31 | Added same-start group XML/CSV mapping and solver/move/backup enforcement. |
+| 0.13 | 2026-12-31 | Added subject/tag/subject-tag preferred-room sets across solver, CSV, backup, and FET XML interchange. |
+| 0.14 | 2026-12-31 | Added teacher/student home-room rules with hierarchy-aware application and preferred-room precedence. |
+| 0.15 | 2026-12-31 | Added activity preferred time-slot lists, teacher daily max gaps, and student-set weekly max days. |
+| 0.16 | 2026-12-31 | Added teacher/student-set maximum consecutive hours to domain rules, manual move validation, and FET/CSV/backup adapters. |
+| 0.17 | 2026-12-31 | Extended domain rules and adapters with preferred days, same-day/hour activity groups, daily span, minimum days, and student minimum daily hours. |
+| 0.18 | 2026-12-31 | Added domain room-change counters and same-room-if-consecutive group evaluation to solver and format adapters. |
+| 0.19 | 2026-12-31 | Added room capacity data flow from FET/CSV/backup to solver room-domain filtering and FET room export. |
+| 0.20 | 2026-12-31 | Added activity-group room-diversity evaluation and FET/CSV/backup adapters; parity tracker now estimates 70%. |
+| 0.21 | 2026-12-31 | Extended constraint adapters and validation for activity preferred-room lists, legacy preferred-time lists, and teacher/student daily or weekly room-change limits; parity tracker now estimates 72%. |
+| 0.22 | 2026-12-31 | Added grouped activity preferred-time selectors through CSV, solver, backup, and FET adapters; parity tracker now estimates 75%. |
+| 0.23 | 2026-12-31 | Added activities-end-students-day selector rules through solver, CSV, backup, manual validation, and FET adapters; parity tracker now estimates 77%. |
+| 0.24 | 2026-12-31 | Added activities-begin-students-day and activities-end-teachers-day selectors through solver, CSV, backup, manual validation, and FET adapters; parity tracker now estimates 79%. |
+| 0.25 | 2026-12-31 | Added activities-begin-teachers-day selector through solver, CSV, backup, manual validation, and FET adapters; parity tracker now estimates 80%. |
+| 0.26 | 2026-12-31 | Added individual activity begin/end student/teacher day rules through solver, CSV, backup, manual validation, and FET adapters; parity tracker now estimates 81%. |
+| 0.27 | 2026-12-31 | Added two/three activity grouped constraints through solver, CSV, backup, manual validation, and FET adapters; parity tracker now estimates 82%. |
+| 0.28 | 2026-12-31 | Added selected activity non-overlap constraints through solver, CSV, backup, manual validation, and FET adapters; parity tracker now estimates 83%. |
+| 0.29 | 2026-12-31 | Added selected-slot maximum activity simultaneity through solver, CSV, backup, manual validation, and FET adapters; parity tracker now estimates 84%. |
+| 0.30 | 2026-12-31 | Added selected-slot minimum activity simultaneity and empty-slot behavior through solver, CSV, backup, manual validation, and FET adapters; parity tracker now estimates 85%. |
+| 0.31 | 2026-12-31 | Added selected activity minimum-gap constraints through solver, CSV, backup, manual validation, and FET adapters; parity tracker now estimates 86%. |
+| 0.32 | 2026-12-31 | Recorded the local FET 7.14.2 Official-mode baseline file and XML inspection; app-generated project interoperability remains pending. |
+| 0.33 | 2026-12-31 | Added maximum/minimum occupied selected time-slot constraints for activity groups across solver, CSV, backup, manual checks, and FET XML; estimate is 90%. |
+| 0.34 | 2026-12-31 | Added complete-overlap-or-separate activity-group constraints across solver, CSV, backup, manual checks, and FET XML; estimate is 91%. |
+| 0.35 | 2026-12-31 | Replaced the Python/JVM bridge packages with a Java source-file JDBC subprocess bridge; the Flask API remains the HTTP and validation layer. |
+| 0.36 | 2026-12-31 | Documented the persistent JDBC bridge lifecycle and verified the H2 health/read/write path through Flask. |
+| 0.37 | 2026-12-31 | Verified H2 data survives bridge restart and recorded the remaining native FET and browser integration verification boundaries. |
+| 0.38 | 2026-12-31 | Recorded successful native FET opening of an existing ATC-named project; browser loopback testing is isolated from the backend process environment. |
+| 0.39 | 2026-12-31 | Re-ran the client-side solver on the live 14-activity project with complete placement and zero hard conflicts; overall parity estimate is 97%. |
+| 0.40 | 2026-12-31 | Recorded native FET 7.14.2 opening of the current ATC export with 14/14 activities and 28/28 duration units. Save/reimport, browser autosave/restore, and uncovered FET constraint families remain verification and implementation gaps. |
+| 0.41 | 2026-12-31 | Successful file imports now join the existing UI-to-local-storage/H2 persistence path after validation and state commit; end-to-end browser H2 verification remains open. |
+| 0.42 | 2026-12-31 | Verified loopback Flask/H2 health, schema-valid write/read, and read after service restart using an isolated fixture. Browser-driven import persistence remains unverified. |
+| 0.43 | 2026-12-31 | Verified the Chrome UI loading from H2, generating a 12/12 zero-clash timetable, saving, and restoring it after refresh. An older mismatched FET project was rejected without changing the current project. |
+| 0.44 | 2026-12-31 | FET import now initializes its rule map from the UI model catalog. A Chrome-generated FET export reimported with 12 activities, 12 locked placements, and 22 constraints; H2 restored the same state on refresh. |
+| 0.45 | 2026-12-31 | The matching export opened in native FET 7.14.2 with 12/12 activities and 24/24 duration units and was saved as a separate workspace `.fet` copy. Native-copy reimport remains pending. |
+| 0.46 | 2026-12-31 | FET XML adapters now read/write the canonical teacher and preferred-start field names observed after native FET save, with legacy aliases retained for existing exports. |
+| 0.47 | 2026-12-31 | Browser file intake supports drag-and-drop for `.fet` and JSON files through the same client-side validation and persistence flow as file-picker imports. |
+| 0.48 | 2026-12-31 | Documented a semantic XML comparator for native FET save round-trips and its boundary relative to browser importer validation. |
+| 0.49 | 2026-12-31 | Documented cause-based solver diagnostics and their separation from hard-rule enforcement. |
+| 0.50 | 2026-12-31 | Documented room-to-building metadata and the building-change rule path through solver, interchange, and manual schedule checks. |
+
+Related documents: [SRS](SRS.md), [SDD](SDD.md), [FET Parity Tracker](FET_PARITY_TRACKER.md), [Documentation Change Log](DOCUMENTATION_CHANGELOG.md).
