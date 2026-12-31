@@ -2,6 +2,7 @@
 <html lang="en" data-theme="sky">
 <head>
   <meta charset="utf-8">
+  <meta name="atc-api-base" content="">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>ATC Timetable Manager — FET 7.14.2 Simple UI</title>
   <style>
@@ -951,6 +952,8 @@
       ]
     };
     const backendSync = { enabled:false, ready:false, timer:null, chain:Promise.resolve(), warned:false };
+    const backendApiBase = (document.querySelector('meta[name="atc-api-base"]')?.content || '').trim().replace(/\/+$/, '');
+    const backendApiUrl = path => `${backendApiBase}${path}`;
 
     function restoreSavedProject() {
       try {
@@ -2832,7 +2835,7 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
       backendSync.timer = setTimeout(() => {
         const payload = JSON.stringify(projectBackupDocument());
         backendSync.chain = backendSync.chain.catch(() => {}).then(async () => {
-          const response = await fetch('/api/project', {
+          const response = await fetch(backendApiUrl('/api/project'), {
             method:'PUT', headers:{'Content-Type':'application/json'}, body:payload
           });
           if (!response.ok) throw new Error(`H2 save failed (HTTP ${response.status})`);
@@ -2846,12 +2849,12 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
     async function initializeBackendSync() {
       if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
       try {
-        const health = await fetch('/api/health', {cache:'no-store'});
+        const health = await fetch(backendApiUrl('/api/health'), {cache:'no-store'});
         if (!health.ok) return;
         const healthData = await health.json();
         if (healthData.database !== 'H2' || healthData.status !== 'ok') return;
         backendSync.enabled = true;
-        const saved = await fetch('/api/project', {cache:'no-store'});
+        const saved = await fetch(backendApiUrl('/api/project'), {cache:'no-store'});
         if (saved.ok) {
           const payload = await saved.text();
           importProjectBackup(payload);

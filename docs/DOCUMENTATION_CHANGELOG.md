@@ -1,5 +1,11 @@
 # Documentation Change Log and Update Policy
 
+## 2026-12-31 — H2 cloud deployment preparation
+
+- Added a Docker image and Render blueprint for a Python/Java/H2 API with persistent H2 storage.
+- Added configurable frontend API base URL support and an exact-origin CORS allowlist.
+- Documented the paid persistent-disk requirement and the authentication work needed before real school data can be exposed.
+
 ## 2026-12-31 — FET-style printable timetable grid
 
 - Updated printable HTML output to show one timetable per student set, with weekdays in rows and teaching periods in columns; each lesson cell includes its subject, teacher, room, and duration where applicable.

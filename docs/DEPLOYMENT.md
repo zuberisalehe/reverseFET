@@ -4,7 +4,7 @@
 
 The repository can be deployed to Vercel as a static, browser-only application. The timetable UI, client-side solver, CSV import/export, printable HTML, and timetable XML/XHTML export run in the browser. Vercel serves `atc-fet-7-14-2-ui.html` at the site root through `vercel.json`.
 
-The current Python/Flask API and H2 database are for local development. They require a persistent Java process and a writable H2 file. They are not part of this Vercel static deployment. On Vercel, the app uses its browser storage and downloadable project backups; H2-backed project sync is unavailable.
+The Python/Flask API and H2 database are separate from this Vercel static deployment. A Render Docker service definition is included to run the API with Java 17 and H2 on a mounted persistent disk. The UI accepts an API base URL in its `atc-api-base` meta tag; it is blank by default, so the current Vercel deployment continues to use browser storage until a backend URL is configured.
 
 ## Deploy through the Vercel dashboard
 
@@ -38,8 +38,8 @@ vercel --prod
 
 ## Deploying the Python/H2 backend
 
-Do not expose the current local Flask/H2 service directly to the public internet. It binds to loopback, has no authentication, and stores data in a local H2 file. Vercel's static deployment does not run `backend/run.ps1` or provide durable storage for that file.
+The repository includes a `Dockerfile` and `render.yaml` for a Render web service. The blueprint mounts a 1 GB persistent disk at `/var/data`; H2 is configured to write its database there. Render persistent disks require a paid web service, and disk capacity is billed separately. Check [Render disk documentation](https://render.com/docs/disks) and [current pricing](https://render.com/pricing) before creating the service. A free service without a persistent disk would lose H2 changes after restarts or deploys.
 
-To provide shared, durable project storage in production, the backend needs a production hosting target and persistent managed database. Update the API configuration and security model for that target, then point the frontend at the deployed API using HTTPS and appropriate authentication. The current Vercel deployment is frontend-only until that work is completed.
+Before connecting the public Vercel UI, add user authentication to the API. The current project API allows reads and writes without login; CORS restricts browser origins but is not authentication. After authentication and backend deployment, set the `atc-api-base` meta tag to the backend HTTPS origin and set `ATC_FRONTEND_ORIGIN` on the API service to `https://reversefet-atc.vercel.app`, then redeploy the frontend. Keep JSON project backups as a recovery path.
 
 For local development with Flask and H2, follow [the backend README](../backend/README.md).

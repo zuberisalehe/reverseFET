@@ -20,6 +20,7 @@ UI_FILE = Path(os.environ.get("ATC_UI_FILE", PROJECT_DIR / "atc-fet-7-14-2-ui.ht
 DATA_DIR = Path(os.environ.get("ATC_DATA_DIR", BACKEND_DIR / "data")).resolve()
 PORT = int(os.environ.get("ATC_PORT", "8765"))
 MAX_PROJECT_BYTES = 10 * 1024 * 1024
+FRONTEND_ORIGIN = os.environ.get("ATC_FRONTEND_ORIGIN", "").strip().rstrip("/")
 
 
 def find_h2_jar() -> Path:
@@ -101,6 +102,12 @@ run_h2("health")
 
 @app.after_request
 def security_headers(response):
+    origin = request.headers.get("Origin", "").rstrip("/")
+    if FRONTEND_ORIGIN and origin == FRONTEND_ORIGIN:
+        response.headers["Access-Control-Allow-Origin"] = FRONTEND_ORIGIN
+        response.headers["Vary"] = "Origin"
+        response.headers["Access-Control-Allow-Methods"] = "GET, PUT, OPTIONS"
+        response.headers["Access-Control-Allow-Headers"] = "Content-Type"
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["Cache-Control"] = "no-store"
@@ -172,4 +179,4 @@ def project_too_large(_error):
 if __name__ == "__main__":
     print(f"ATC Timetable Manager: http://127.0.0.1:{PORT}/")
     print(f"H2 database directory: {DATA_DIR}")
-    app.run(host="127.0.0.1", port=PORT, threaded=True, use_reloader=False)
+    app.run(host=os.environ.get("ATC_HOST", "127.0.0.1"), port=PORT, threaded=True, use_reloader=False)

@@ -1,6 +1,6 @@
 # ATC Timetable Manager Python Backend
 
-The application backend is written in Python with Flask. It stores one complete ATC project snapshot in an embedded H2 file database through a small Java source-file JDBC bridge. This uses the installed Java runtime and H2 jar directly, so Flask does not need a Python-to-JVM bridge package. The Python service serves the existing HTML file from the same origin, so the UI can call the API without cross-origin settings.
+The application backend is written in Python with Flask. It stores one complete ATC project snapshot in an embedded H2 file database through a small Java source-file JDBC bridge. This uses the installed Java runtime and H2 jar directly, so Flask does not need a Python-to-JVM bridge package. Locally, Flask serves the HTML from the same origin. The production container serves the API; the Vercel UI accepts an API base URL and Flask allows only the configured frontend origin.
 
 ## Requirements
 
@@ -45,3 +45,9 @@ When opened through this backend, the UI loads the saved H2 project at startup a
 ## Security boundary
 
 The development service binds to `127.0.0.1` only and has no authentication. Do not expose it to a network or use it as a public production deployment. Production hosting needs authentication, authorization, HTTPS termination, backup/restore operations, and a deployment-specific database plan.
+
+## Persistent cloud service
+
+`Dockerfile` and `render.yaml` define a single-worker Docker web service with Java 17, H2 2.3.232, and an H2 data directory mounted at `/var/data`. H2 files must remain under the mounted disk path. The app uses one Gunicorn worker because the JDBC bridge is a single long-lived process and the H2 file is single-writer.
+
+Render persistent disks require a paid web service; a free web service does not provide durable disk storage. Review [Render persistent disk limitations](https://render.com/docs/disks) before creating the service. The API currently has exact-origin CORS but **does not authenticate users**. Add authentication before storing real school data in a public cloud database.

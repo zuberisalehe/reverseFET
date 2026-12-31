@@ -4,6 +4,10 @@
 **Architecture document version:** 0.50
 **Last updated:** 2026-12-31
 
+## Cloud persistence addendum (0.51)
+
+The Vercel-hosted browser app remains independent and uses browser storage unless `atc-api-base` points at the backend. The Python/Flask API is packaged as a Docker web service; Java 17 runs the H2 JDBC bridge and the H2 file resides on the Render persistent disk mounted at `/var/data`. Flask permits cross-origin requests only from `ATC_FRONTEND_ORIGIN`. The API currently has no user authentication, so cloud database access must remain disconnected until authentication is implemented.
+
 ## 1. Context and deployment boundary
 
 The browser UI is still delivered as one HTML file. It can be opened directly for browser-only operation or served by the Python/Flask local backend. In backend mode, Flask serves the HTML and JSON API from one origin, and H2 stores one project snapshot as a file database. The backend binds to loopback and has no authentication or multi-user support.

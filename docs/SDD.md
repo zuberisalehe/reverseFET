@@ -4,6 +4,10 @@
 **Document version:** 0.50
 **Last updated:** 2026-12-31
 
+## Cloud persistence addendum (0.51)
+
+The frontend API base is read from the `atc-api-base` meta tag and defaults to same-origin paths for local development. Flask adds CORS headers only for `ATC_FRONTEND_ORIGIN`. The Render Docker blueprint uses one Gunicorn worker, Java 17, H2 2.3.232, and a persistent disk at `/var/data`. Single-worker execution keeps the long-lived JDBC bridge and H2 file single-writer. The public API still has no login and must not be connected to real school data until authentication is added.
+
 ## 1. Design overview
 
 The browser UI remains one HTML document with embedded CSS and JavaScript. A separate Python/Flask backend serves that file and persists an app project snapshot to H2 through a small Java source-file JDBC bridge. This avoids Python/JVM bridge wheels while keeping the HTTP service, validation, and project API in Python. When the HTML is opened directly, it continues to use browser `localStorage` and file imports/exports.

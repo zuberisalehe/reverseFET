@@ -5,6 +5,10 @@
 **Status:** Current implementation baseline  
 **Last updated:** 2026-12-31
 
+## Cloud persistence addendum (0.51)
+
+The UI can optionally connect to the Python/H2 API through a configurable API base URL. A Docker and Render service definition places the H2 file under a persistent disk mount. Until API authentication is implemented and the paid service is provisioned, the public Vercel deployment remains browser-storage-only. CORS is an origin policy, not user authentication.
+
 ## 1. Purpose
 
 This specification records the requirements and current behavior of the ATC Timetable Manager. It is the product-facing reference for future changes. The application is intended to help an institution maintain timetable input data, generate and adjust a timetable in a browser, and exchange data with CSV and FET 7.14.2 XML files.

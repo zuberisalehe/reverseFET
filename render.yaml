@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: atc-fet-h2-api
+    runtime: docker
+    plan: starter
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    envVars:
+      - key: ATC_DATA_DIR
+        value: /var/data
+      - key: ATC_FRONTEND_ORIGIN
+        value: https://reversefet-atc.vercel.app
+    disk:
+      name: atc-fet-h2-data
+      mountPath: /var/data
+      sizeGB: 1
