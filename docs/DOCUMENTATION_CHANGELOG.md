@@ -1,5 +1,11 @@
 # Documentation Change Log and Update Policy
 
+## 2027-01-02 — Expand legacy student-set backup compatibility
+
+- Recognize singular and plural student-set aliases and unwrap common object or one-item-list reference shapes.
+- Keep exact unique-name matching and report the Activity ID plus unmatched value to help identify incompatible cloud records.
+- Updated SRS, SDD, and architecture; parity remains at 75% pending successful restore of the affected cloud snapshot.
+
 ## 2027-01-02 — Normalize legacy activity data on project restore
 
 - Migrate old activity field aliases, duration/ID strings, active booleans/text, whitespace, and unique case-insensitive resource matches before validation.

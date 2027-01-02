@@ -1,8 +1,12 @@
 # Software Design Description (SDD)
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Document version:** 0.69
+**Document version:** 0.70
 **Last updated:** 2027-01-02
+
+## Legacy student-set reference adapter (0.70)
+
+The backup importer recognizes singular and plural student-set aliases, unwraps names from object references and one-item arrays, and resolves against the saved student-set roster using a unique normalized name match. It keeps numeric/unknown identities from being guessed into a roster entry and includes the activity ID and unmatched value in the validation error. The local browser project remains the recovery copy when a cloud snapshot cannot be normalized.
 
 ## Database status and empty-project bootstrap (0.57)
 
