@@ -1,7 +1,7 @@
 # Software Requirements Specification (SRS)
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Document version:** 0.65
+**Document version:** 0.66
 **Status:** Current implementation baseline  
 **Last updated:** 2026-12-31
 
@@ -36,6 +36,10 @@ Solver progress redraws update the screen without repeatedly serializing project
 ## Selected-activity minimum-days addendum (0.64)
 
 Minimum-days-between-activities constraints can target an explicit group of activity IDs as well as all active activities of one subject. The selected-activity form preserves FET's `Consecutive_If_Same_Day` option and is enforced by solver ranking, hard-rule placement checks, manual moves, backup validation, CSV, and FET XML import/export.
+
+## Building-change interval addendum (0.66)
+
+Teacher and student-set maximum building-change constraints can be scoped to a daily hour interval. FET import expands global teacher/student forms to individual resources; interval bounds and the specific FET XML type survive CSV, backups, and XML export. The solver, locked timetable validation, and manual moves count room-building transitions among activities in the selected interval. Real-day intervals spanning FET morning/afternoon pseudo-days remain unsupported because the project calendar has no half-day pairing model.
 
 ## Cloud persistence addendum (0.51)
 
@@ -266,5 +270,6 @@ The app does not currently support every FET activity, time, space, or student c
 | 0.63 | 2026-12-31 | Separated transient solver progress redraws from project persistence and retained save-on-completion. |
 | 0.64 | 2026-12-31 | Added selected-activity minimum-days rules with same-day consecutive behavior across solver, editor, backup, CSV, and FET XML. |
 | 0.65 | 2026-12-31 | Preserved FET `ConstraintTwoActivitiesConsecutive` as a distinct XML type through CSV and FET import/export, and ignored inactive grouped rules during locked-placement validation. |
+| 0.66 | 2026-12-31 | Added per-day hour-interval maximum building changes for teachers and student sets across FET XML, CSV, backup, solver, and timetable checks. |
 
 Related documents: [Software Design Description](SDD.md), [System Architecture](SYSTEM_ARCHITECTURE.md), [FET Parity Tracker](FET_PARITY_TRACKER.md), [Documentation Change Log](DOCUMENTATION_CHANGELOG.md).

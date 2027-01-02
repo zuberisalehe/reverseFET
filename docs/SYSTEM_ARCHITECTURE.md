@@ -1,7 +1,7 @@
 # System Architecture
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Architecture document version:** 0.65
+**Architecture document version:** 0.66
 **Last updated:** 2026-12-31
 
 ## Database state and initial project persistence (0.57)
@@ -53,6 +53,10 @@ Progress and elapsed-time redraws are transient and do not serialize the project
 ## Selected-activity minimum-days constraint (0.64)
 
 The domain model now represents FET minimum-days spacing on an explicit activity-ID set when the rule is not exactly subject-wide. Its pairwise evaluator applies day distance and the `Consecutive_If_Same_Day` exception consistently in candidate scoring, schedule validation, backup load, and manual timetable moves. XML and CSV adapters preserve the selected IDs and flag; subject-wide rules keep their existing compact category.
+
+## Interval-scoped building changes (0.66)
+
+The constraint adapter maps FET daily interval building-change rules to the existing teacher/student-set building-change categories with an hour-bound specification. Global FET rules expand to known resources; scoped XML aliases normalize to per-resource types for reliable export. Solver and validation paths filter activity starts to the selected hour interval before counting transitions. The model intentionally does not reinterpret real-day interval rules until the calendar can identify morning/afternoon day pairs.
 
 ## Cloud persistence addendum (0.51)
 
@@ -326,5 +330,6 @@ Two student sets conflict when they are equal or one is an ancestor of the other
 | 0.63 | 2026-12-31 | Separated transient solver redraws from local/cloud persistence writes. |
 | 0.64 | 2026-12-31 | Added selected-activity minimum-days rules through the solver, validation, and interchange adapters. |
 | 0.65 | 2026-12-31 | Added exact FET consecutive-pair XML tag preservation through constraints CSV and XML adapters. |
+| 0.66 | 2026-12-31 | Added interval-scoped building-change evaluation and FET XML/CSV adapters. |
 
 Related documents: [SRS](SRS.md), [SDD](SDD.md), [FET Parity Tracker](FET_PARITY_TRACKER.md), [Documentation Change Log](DOCUMENTATION_CHANGELOG.md).

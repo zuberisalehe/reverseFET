@@ -1,5 +1,12 @@
 # Documentation Change Log and Update Policy
 
+## 2026-12-31 — Add interval-scoped building-change rules
+
+- Import and export FET teacher and student-set maximum building changes per day in an hour interval, including expanded global scopes.
+- Enforce the same hour bounds in solver scoring, complete timetable checks, backup validation, and manual moves; preserve the interval through CSV and backups.
+- Keep real-day interval forms unsupported until the calendar represents morning/afternoon day pairs.
+- Updated the SRS, SDD, system architecture, and parity estimate from 72% to 73%.
+
 ## 2026-12-31 — Preserve FET consecutive-pair constraints
 
 - Import and export `ConstraintTwoActivitiesConsecutive` without converting it to a generic grouped rule.
