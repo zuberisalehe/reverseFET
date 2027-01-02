@@ -1,7 +1,7 @@
 # Software Design Description (SDD)
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Document version:** 0.58
+**Document version:** 0.59
 **Last updated:** 2026-12-31
 
 ## Database status and empty-project bootstrap (0.57)
@@ -40,6 +40,10 @@ sequenceDiagram
 ## Save request diagnostics (0.58)
 
 `queueBackendSave` now sends the same-origin session cookie explicitly. It retries once after a network exception or HTTP 502/503/504, with a short delay; authorization and other HTTP failures are not retried. For a non-success response, the UI reads the API's safe JSON `error` string and reports it with the HTTP status. The top-bar pill retains the provider and a compact English/Kiswahili state after redraws; its title and the sign-in gate provide the full status explanation. Server database exceptions remain in server logs and are not returned to the browser.
+
+## Local-first project persistence (0.59)
+
+`saveProjectToBrowser` writes the current app state directly to `localStorage` and records whether that write succeeded before `queueBackendSave` runs. A remote save failure selects `fallback` when the browser write succeeded or `localError` when it did not; the provider pill and toast communicate the resulting state. Empty-database bootstrap stores the initial snapshot locally before queuing its first cloud write. Local storage remains the active copy while later project edits may retry cloud sync.
 
 ## Cloud persistence addendum (0.51)
 
@@ -281,5 +285,6 @@ When editing the app, inspect and update all relevant areas:
 | 0.56 | 2026-12-31 | Documented decimal constraint-weight preservation and 0.1-step editing. |
 | 0.57 | 2026-12-31 | Documented database status states and initial snapshot seeding after an authenticated empty read. |
 | 0.58 | 2026-12-31 | Documented same-origin session use, bounded transient retries, and safe save failure diagnostics. |
+| 0.59 | 2026-12-31 | Documented local-first persistence and clear fallback status when cloud or browser writes fail. |
 
 Related documents: [SRS](SRS.md), [System Architecture](SYSTEM_ARCHITECTURE.md), [FET Parity Tracker](FET_PARITY_TRACKER.md), [Documentation Change Log](DOCUMENTATION_CHANGELOG.md).

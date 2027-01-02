@@ -1,7 +1,7 @@
 # Software Requirements Specification (SRS)
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Document version:** 0.58
+**Document version:** 0.59
 **Status:** Current implementation baseline  
 **Last updated:** 2026-12-31
 
@@ -12,6 +12,10 @@ The UI reports database states for checking, local-only use, unavailable service
 ## Save diagnostics and transient retry addendum (0.58)
 
 The persistent provider indicator shows a concise state in English or Kiswahili. Save requests include the current same-origin session cookie, retry once after network or gateway errors (502–504), and report the returned HTTP status and safe API error text when a save still fails. Browser backup remains available after failure.
+
+## Browser storage fallback addendum (0.59)
+
+Every project change is written to browser local storage before a Neon request is queued. If the remote save fails, the app keeps using that local project copy and marks the provider status as local fallback. If browser storage also fails, it reports that condition and directs the user to download a project backup. The first-project bootstrap also stores a local copy before attempting its initial cloud save.
 
 ## Cloud persistence addendum (0.51)
 
@@ -235,5 +239,6 @@ The app does not currently support every FET activity, time, space, or student c
 | 0.56 | 2026-12-31 | Preserved decimal FET constraint weights across XML, CSV, backup validation, and the weight control. |
 | 0.57 | 2026-12-31 | Added clear database and sign-in status feedback and automatic first-project save when the shared database is empty. |
 | 0.58 | 2026-12-31 | Added bilingual visible save state, same-origin session inclusion, one retry for transient gateway/network failure, and safe HTTP/API error reporting. |
+| 0.59 | 2026-12-31 | Made browser-local persistence the immediate fallback on cloud save failure and surfaced when both storage paths fail. |
 
 Related documents: [Software Design Description](SDD.md), [System Architecture](SYSTEM_ARCHITECTURE.md), [FET Parity Tracker](FET_PARITY_TRACKER.md), [Documentation Change Log](DOCUMENTATION_CHANGELOG.md).

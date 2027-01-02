@@ -976,7 +976,7 @@
         ['Added activity #212', 'Dr. Massawe — Software Engineering']
       ]
     };
-    const backendSync = { enabled:false, ready:false, timer:null, chain:Promise.resolve(), warned:false, database:'', state:'checking' };
+    const backendSync = { enabled:false, ready:false, timer:null, chain:Promise.resolve(), warned:false, database:'', state:'checking', localSaved:false };
     const backendApiBase = (document.querySelector('meta[name="atc-api-base"]')?.content || '').trim().replace(/\/+$/, '');
     const backendApiUrl = path => `${backendApiBase}${path}`;
     const backendStateLabels = {
@@ -990,10 +990,12 @@
       saving:['Saving project to the database…','Inahifadhi project kwenye database…'],
       saved:['Database connected; project saved.','Database imeunganishwa; project imehifadhiwa.'],
       loaded:['Database connected; shared project loaded.','Database imeunganishwa; project ya pamoja imepakiwa.'],
+      fallback:['Cloud save failed; this browser copy is still saved locally.','Hifadhi ya cloud imeshindikana; nakala ya browser imehifadhiwa hapa hapa.'],
+      localError:['Cloud save failed and browser storage is unavailable; download a backup.','Hifadhi ya cloud imeshindikana na hifadhi ya browser haipatikani; pakua backup.'],
       error:['Database request failed; browser storage is still available.','Ombi la database limeshindikana; hifadhi ya browser bado inapatikana.']
     };
     const backendStateShortLabels = {
-      checking:['check','angalia'],local:['local','ndani'],unavailable:['offline','haipo'],signIn:['login','ingia'],misconfigured:['setup','usanidi'],loading:['load','pakia'],empty:['save','hifadhi'],saving:['save','hifadhi'],saved:['saved','imehifadhi'],loaded:['ready','tayari'],error:['error','kosa']
+      checking:['check','angalia'],local:['local','ndani'],unavailable:['offline','haipo'],signIn:['login','ingia'],misconfigured:['setup','usanidi'],loading:['load','pakia'],empty:['save','hifadhi'],saving:['save','hifadhi'],saved:['saved','imehifadhi'],loaded:['ready','tayari'],fallback:['local','ndani'],localError:['no save','hakuna hifadhi'],error:['error','kosa']
     };
     function setBackendState(state) {
       backendSync.state = state;
@@ -1022,13 +1024,19 @@
       } catch { /* Keep the bundled seed if saved browser data is incomplete. */ }
     }
 
-    function saveProject() {
+    function saveProjectToBrowser() {
       try {
-        writePref('atc-fet-project', JSON.stringify({L, acts, C, LS, studentMeta, S: {
+        localStorage.setItem('atc-fet-project', JSON.stringify({L, acts, C, LS, studentMeta, S: {
           cur:S.cur, theme:S.theme, lang:S.lang, fetMode:S.fetMode, institution:S.institution,
           done:S.done, cat:S.cat, crow:S.crow, mode:S.mode, ent:S.ent, log:S.log
         }}));
-      } catch { /* Private browsing may disable local storage. */ }
+        backendSync.localSaved = true;
+      } catch { backendSync.localSaved = false; }
+      return backendSync.localSaved;
+    }
+
+    function saveProject() {
+      saveProjectToBrowser();
       queueBackendSave();
     }
     restoreSavedProject();
@@ -2956,8 +2964,12 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
           throw lastError || new Error(`${backendSync.database || 'Database'} save failed`);
         }).catch(error => {
           console.error(error);
-          setBackendState('error');
-          if (!backendSync.warned) { backendSync.warned = true; toast(`${error.message}; browser backup is still available`, true); }
+          const state = backendSync.localSaved ? 'fallback' : 'localError';
+          setBackendState(state);
+          if (!backendSync.warned) {
+            backendSync.warned = true;
+            toast(`${error.message}; ${backendSync.localSaved ? 'the project is saved in this browser' : 'browser storage failed too; download a backup'}`, true);
+          }
         });
       }, 450);
     }
@@ -2998,6 +3010,7 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
           setBackendState('loaded');
         } else if (saved.status === 404) {
           seedBrowserProject = true;
+          backendSync.localSaved = saveProjectToBrowser();
           setBackendState('empty');
         } else if (saved.status !== 404) {
           throw new Error(`${backendSync.database || 'Database'} load failed (HTTP ${saved.status})`);

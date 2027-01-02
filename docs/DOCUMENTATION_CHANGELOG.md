@@ -1,5 +1,11 @@
 # Documentation Change Log and Update Policy
 
+## 2026-12-31 — Local-first persistence on Neon failure
+
+- Save each project change to browser local storage before sending the Neon request.
+- Keep the local copy active on cloud failure and show whether browser storage succeeded; direct the user to a downloadable backup if both paths fail.
+- Save the initial shared-project candidate locally before the first Neon upload and document the flow in the SRS, SDD, and architecture.
+
 ## 2026-12-31 — Public Neon save diagnostics
 
 - Kept the provider and compact save state visible in the top bar in English or Kiswahili.
