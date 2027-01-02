@@ -1,5 +1,11 @@
 # Documentation Change Log and Update Policy
 
+## 2027-01-03 — Extend real-day workload limits
+
+- Add Mornings-Afternoons teacher/student-set maximum hours and maximum gaps per real day.
+- Preserve the teacher one-real-day-plus-one gap exception through solver enforcement, editor, CSV, project backups, and FET XML; validate final schedules, imports, and manual moves.
+- Update SRS, SDD, architecture, and parity tracker. Weighted planning estimate moves from 81% to 85%; native FET round-trip for these forms remains outstanding.
+
 ## 2027-01-03 — Add Mornings-Afternoons real-day limits
 
 - Treat paired FET morning/afternoon pseudo-days as one real day for teacher and student-set maximum span, room-change, and building-change limits.

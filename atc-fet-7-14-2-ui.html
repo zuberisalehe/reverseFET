@@ -1098,11 +1098,11 @@
       return 'lec';
     }
 
-    function weeklyGaps(items, field, entity) {
+    function weeklyGaps(items, field, entity, meta = studentMeta, days = L.days) {
       let gaps = 0;
-      for (let d = 0; d < L.days.length; d++) {
+      for (let d = 0; d < days.length; d++) {
         const used = new Set();
-        items.filter(x => (field === 'st' ? studentSetsOverlap(x[field], entity) : x[field] === entity) && x.d === d).forEach(x => {
+        items.filter(x => (field === 'st' ? studentSetsOverlap(x[field], entity,meta) : x[field] === entity) && x.d === d).forEach(x => {
           for (let h = x.h; h < x.h + x.n; h++) used.add(h);
         });
         if (used.size) for (let h = Math.min(...used); h <= Math.max(...used); h++) if (!used.has(h)) gaps++;
@@ -1110,32 +1110,34 @@
       return gaps;
     }
 
-    function dailyGapExcess(items, field, entity, limit) {
+    function dailyGapExcess(items, field, entity, limit, days = L.days, realDays = false, allowOneDayExceptionPlusOne = false, meta = studentMeta) {
       let excess = 0;
-      for (let d = 0; d < L.days.length; d++) {
-        const used = new Set();
-        for (const item of items) if ((field === 'st' ? studentSetsOverlap(item[field], entity) : item[field] === entity) && item.d === d) {
-          for (let h = item.h; h < item.h + item.n; h++) used.add(h);
+      let exceptionUsed=false;const units=realDays?Math.ceil(days.length/2):days.length;
+      for (let unit = 0; unit < units; unit++) {
+        let gaps=0;
+        for(const d of (realDays?[unit*2,unit*2+1]:[unit])){
+          if(d>=days.length)continue;
+          const used = new Set();
+          for (const item of items) if ((field === 'st' ? studentSetsOverlap(item[field], entity, meta) : item[field] === entity) && item.d === d) for (let h = item.h; h < item.h + item.n; h++) used.add(h);
+          if (used.size) for (let h = Math.min(...used); h <= Math.max(...used); h++) if (!used.has(h)) gaps++;
         }
-        if (!used.size) continue;
-        let gaps = 0;
-        for (let h = Math.min(...used); h <= Math.max(...used); h++) if (!used.has(h)) gaps++;
-        excess += Math.max(0, gaps - limit);
+        const over=Math.max(0,gaps-limit);
+        if(allowOneDayExceptionPlusOne&&!exceptionUsed&&over>0){excess+=Math.max(0,over-1);exceptionUsed=true;}else excess+=over;
       }
       return excess;
     }
 
-    function dailyHoursFor(items, field, entity, day, meta = studentMeta) {
-      const relevant = items.filter(item => item.d === day && (field === 'st' ? studentSetsOverlap(item.st, entity, meta) : item[field] === entity));
+    function dailyHoursFor(items, field, entity, day, meta = studentMeta, realDays = false, hours = L.hours) {
+      const relevant = items.filter(item => (realDays?Math.floor(item.d/2)===day:item.d===day) && (field === 'st' ? studentSetsOverlap(item.st, entity, meta) : item[field] === entity));
       if (field !== 'st') return relevant.reduce((sum, item) => sum + item.n, 0);
       const occupied = new Set();
-      for (const item of relevant) for (let h = item.h; h < item.h + item.n; h++) occupied.add(h);
+      for (const item of relevant) for (let h = item.h; h < item.h + item.n; h++) occupied.add(h+(realDays&&item.d%2?hours.length:0));
       return occupied.size;
     }
 
-    function dailyHoursExcess(items, field, entity, limit, meta = studentMeta) {
+    function dailyHoursExcess(items, field, entity, limit, meta = studentMeta, days = L.days, realDays = false, hours = L.hours) {
       let excess = 0;
-      for (let day = 0; day < L.days.length; day++) excess += Math.max(0, dailyHoursFor(items, field, entity, day, meta) - limit);
+      for (let day = 0; day < (realDays?Math.ceil(days.length/2):days.length); day++) excess += Math.max(0, dailyHoursFor(items, field, entity, day, meta,realDays,hours) - limit);
       return excess;
     }
 
@@ -1209,9 +1211,9 @@
         const rules = C[category].filter(r => r[3] && (field === 'st' ? studentSetsOverlap(r[0], act[field]) : r[0] === act[field]));
         for (const rule of rules) {
         const limit = Math.max(0, parseInt(rule[1], 10) || 0);
-        const daily = /\/\s*day/i.test(rule[1]);
-        const before = daily ? dailyGapExcess(placed, field, act[field], limit) : weeklyGaps(placed, field, act[field]);
-        const after = daily ? dailyGapExcess([...placed, candidate], field, act[field], limit) : weeklyGaps([...placed, candidate], field, act[field]);
+        const daily = /\/\s*(?:real\s+)?day/i.test(rule[1]),realDay=maxChangeUnit(rule[1])==='real day',exception=realDay&&field==='te'&&rule[4]?.allowOneDayExceptionPlusOne===true;
+        const before = daily ? dailyGapExcess(placed, field, act[field], limit,L.days,realDay,exception) : weeklyGaps(placed, field, act[field]);
+        const after = daily ? dailyGapExcess([...placed, candidate], field, act[field], limit,L.days,realDay,exception) : weeklyGaps([...placed, candidate], field, act[field]);
         const added = daily ? Math.max(0, after - before) : Math.max(0, after - limit) - Math.max(0, before - limit);
         if (added > 0 && rule[2] === 100) return { blocked: true, score: Infinity, warnings };
         if (added > 0) { score += added * rule[2]; warnings.push(`${category}: ${act[field]} exceeds ${limit} ${daily ? 'daily' : 'weekly'} gaps`); }
@@ -1221,11 +1223,12 @@
         const rules = C[category].filter(rule => rule[3] && (field === 'st' ? studentSetsOverlap(rule[0], act.st) : rule[0] === act.te));
         for (const rule of rules) {
           const limit = Math.max(0, Number.parseInt(rule[1], 10) || 0);
-          const before = dailyHoursExcess(placed, field, rule[0], limit);
-          const after = dailyHoursExcess([...placed, candidate], field, rule[0], limit);
+          const realDays=maxChangeUnit(rule[1])==='real day';
+          const before = dailyHoursExcess(placed, field, rule[0], limit,studentMeta,L.days,realDays,L.hours);
+          const after = dailyHoursExcess([...placed, candidate], field, rule[0], limit,studentMeta,L.days,realDays,L.hours);
           const added = after - before;
           if (added > 0 && rule[2] === 100) return { blocked:true, score:Infinity, warnings };
-          if (added > 0) { score += added * rule[2]; warnings.push(`${category}: ${rule[0]} exceeds ${limit} hours in a day`); }
+          if (added > 0) { score += added * rule[2]; warnings.push(`${category}: ${rule[0]} exceeds ${limit} hours in a ${realDays?'real ':''}day`); }
         }
       }
       for (const rule of C['Teachers max days'].filter(item => item[3] && item[0] === act.te)) {
@@ -1346,7 +1349,7 @@
         ...(C['Break times'].some(r => r[3]) ? [`<ConstraintBreakTimes>${ruleHead(100)}<Number_of_Break_Times>${C['Break times'].filter(r => r[3]).length}</Number_of_Break_Times>${C['Break times'].filter(r => r[3]).map(r => `<Break_Time><Day>${x(L.days[r[4].d])}</Day><Hour>${x(L.hours[r[4].h])}</Hour></Break_Time>`).join('')}<Active>true</Active><Comments>ATC break periods</Comments></ConstraintBreakTimes>`] : []),
         availabilityRules('Teachers not available', 'Teacher', 'Teacher'),
         availabilityRules('Students not available', 'StudentsSet', 'Students'),
-        ...C['Teachers max gaps'].filter(r => r[3]).map(r => { const daily = /\/\s*day/i.test(r[1]), node = daily ? 'ConstraintTeacherMaxGapsPerDay' : 'ConstraintTeacherMaxGapsPerWeek'; return `<${node}>${ruleHead(r[2])}<Teacher>${x(r[0])}</Teacher><Max_Gaps>${Math.max(0, parseInt(r[1], 10) || 0)}</Max_Gaps><Active>true</Active><Comments>${x(r[1])}</Comments></${node}>`; }),
+        ...C['Teachers max gaps'].filter(r => r[3]).map(r => { const unit=maxChangeUnit(r[1]),realDay=unit==='real day',daily=unit==='day',node=realDay?(r[4]?.xmlType||'ConstraintTeacherMaxGapsPerRealDay'):daily?'ConstraintTeacherMaxGapsPerDay':'ConstraintTeacherMaxGapsPerWeek',exception=realDay?`<Allow_One_Day_Exception_Plus_One>${r[4]?.allowOneDayExceptionPlusOne===true?'true':'false'}</Allow_One_Day_Exception_Plus_One>`:''; return `<${node}>${ruleHead(r[2])}<Teacher>${x(r[0])}</Teacher><Max_Gaps>${Math.max(0, parseInt(r[1], 10) || 0)}</Max_Gaps>${exception}<Active>true</Active><Comments>${x(r[1])}</Comments></${node}>`; }),
         ...C['Teachers max days'].filter(r => r[3]).map(r => `<ConstraintTeacherMaxDaysPerWeek>${ruleHead(r[2])}<Teacher_Name>${x(r[0])}</Teacher_Name><Max_Days_Per_Week>${Math.max(0, parseInt(r[1], 10) || 0)}</Max_Days_Per_Week><Active>true</Active><Comments>${x(r[1])}</Comments></ConstraintTeacherMaxDaysPerWeek>`),
         ...C['Teachers min hours'].filter(r => r[3]).map(r => `<ConstraintTeacherMinHoursDaily>${ruleHead(r[2])}<Teacher_Name>${x(r[0])}</Teacher_Name><Minimum_Hours_Daily>${Math.max(0, parseInt(r[1], 10) || 0)}</Minimum_Hours_Daily><Allow_Empty_Days>${r[4]?.allowEmpty === false ? 'false' : 'true'}</Allow_Empty_Days><Active>true</Active><Comments>${x(r[1])}</Comments></ConstraintTeacherMinHoursDaily>`),
         ...C['Activity preferred start'].filter(r => r[3]).map(r => `<ConstraintActivityPreferredStartingTime>${ruleHead(r[2])}<Activity_Id>${Number(r[0])}</Activity_Id><Day>${x(L.days[r[4].d])}</Day><Hour>${x(L.hours[r[4].h])}</Hour><Permanently_Locked>false</Permanently_Locked><Active>true</Active><Comments>${x(r[1])}</Comments></ConstraintActivityPreferredStartingTime>`),
@@ -1372,11 +1375,11 @@
         ...C['Activities same room if consecutive'].filter(r=>r[3]).map(r=>`<ConstraintActivitiesSameRoomIfConsecutive>${ruleHead(r[2])}<Number_of_Activities>${r[4].ids.length}</Number_of_Activities>${r[4].ids.map(id=>`<Activity_Id>${id}</Activity_Id>`).join('')}<Active>true</Active><Comments>${x(r[1])}</Comments></ConstraintActivitiesSameRoomIfConsecutive>`),
         ...C['Activities max different rooms'].filter(r=>r[3]).map(r=>`<ConstraintActivitiesOccupyMaxDifferentRooms>${ruleHead(r[2])}<Number_of_Activities>${r[4].ids.length}</Number_of_Activities>${r[4].ids.map(id=>`<Activity_Id>${id}</Activity_Id>`).join('')}<Max_Number_of_Different_Rooms>${Number.parseInt(r[1],10)}</Max_Number_of_Different_Rooms><Active>true</Active><Comments>${x(r[1])}</Comments></ConstraintActivitiesOccupyMaxDifferentRooms>`),
         ...C['Students max gaps'].filter(r => r[3]).map(r => {
-          const weekly = /\/\s*week/i.test(r[1]), tag = weekly ? 'ConstraintStudentsSetMaxGapsPerWeek' : 'ConstraintStudentsSetMaxGapsPerDay';
+          const unit=maxChangeUnit(r[1]),tag=unit==='real day'?(r[4]?.xmlType||'ConstraintStudentsSetMaxGapsPerRealDay'):unit==='week'?'ConstraintStudentsSetMaxGapsPerWeek':'ConstraintStudentsSetMaxGapsPerDay';
           return `<${tag}>${ruleHead(r[2])}<Max_Gaps>${Math.max(0, parseInt(r[1], 10) || 0)}</Max_Gaps><Students>${x(r[0])}</Students><Active>true</Active><Comments>${x(r[1])}</Comments></${tag}>`;
         }),
-        ...C['Teachers max hours'].filter(r => r[3]).map(r => `<ConstraintTeacherMaxHoursDaily>${ruleHead(r[2])}<Teacher_Name>${x(r[0])}</Teacher_Name><Maximum_Hours_Daily>${Math.max(0, parseInt(r[1], 10) || 0)}</Maximum_Hours_Daily><Active>true</Active><Comments>${x(r[1])}</Comments></ConstraintTeacherMaxHoursDaily>`),
-        ...C['Students max hours'].filter(r => r[3]).map(r => `<ConstraintStudentsSetMaxHoursDaily>${ruleHead(r[2])}<Maximum_Hours_Daily>${Math.max(0, parseInt(r[1], 10) || 0)}</Maximum_Hours_Daily><Students>${x(r[0])}</Students><Active>true</Active><Comments>${x(r[1])}</Comments></ConstraintStudentsSetMaxHoursDaily>`),
+        ...C['Teachers max hours'].filter(r => r[3]).map(r => {const realDay=maxChangeUnit(r[1])==='real day',tag=realDay?(r[4]?.xmlType||'ConstraintTeacherMaxHoursDailyRealDays'):'ConstraintTeacherMaxHoursDaily';return `<${tag}>${ruleHead(r[2])}<Teacher_Name>${x(r[0])}</Teacher_Name><Maximum_Hours_Daily>${Math.max(0, parseInt(r[1], 10) || 0)}</Maximum_Hours_Daily><Active>true</Active><Comments>${x(r[1])}</Comments></${tag}>`; }),
+        ...C['Students max hours'].filter(r => r[3]).map(r => {const realDay=maxChangeUnit(r[1])==='real day',tag=realDay?(r[4]?.xmlType||'ConstraintStudentsSetMaxHoursDailyRealDays'):'ConstraintStudentsSetMaxHoursDaily';return `<${tag}>${ruleHead(r[2])}<Maximum_Hours_Daily>${Math.max(0, parseInt(r[1], 10) || 0)}</Maximum_Hours_Daily><Students>${x(r[0])}</Students><Active>true</Active><Comments>${x(r[1])}</Comments></${tag}>`; }),
         ...C['Students min hours'].filter(r => r[3]).map(r => `<ConstraintStudentsSetMinHoursDaily>${ruleHead(r[2])}<Minimum_Hours_Daily>${Math.max(0,parseInt(r[1],10)||0)}</Minimum_Hours_Daily><Allow_Empty_Days>${r[4]?.allowEmpty === false ? 'false' : 'true'}</Allow_Empty_Days><Students>${x(r[0])}</Students><Active>true</Active><Comments>${x(r[1])}</Comments></ConstraintStudentsSetMinHoursDaily>`),
         ...C['Teachers max room changes'].filter(r=>r[3]).map(r=>{const unit=maxChangeUnit(r[1]),weekly=unit==='week',realDay=unit==='real day',tag=realDay?'ConstraintTeacherMaxRoomChangesPerRealDay':weekly?'ConstraintTeacherMaxRoomChangesPerWeek':'ConstraintTeacherMaxRoomChangesPerDay',field=weekly?'Max_Room_Changes_Per_Week':'Max_Room_Changes_Per_Day';return `<${tag}>${ruleHead(r[2])}<Teacher>${x(r[0])}</Teacher><${field}>${Math.max(0,parseInt(r[1],10)||0)}</${field}><Active>true</Active><Comments>${x(r[1])}</Comments></${tag}>`;}),
         ...C['Students max room changes'].filter(r=>r[3]).map(r=>{const unit=maxChangeUnit(r[1]),weekly=unit==='week',realDay=unit==='real day',tag=realDay?'ConstraintStudentsSetMaxRoomChangesPerRealDay':weekly?'ConstraintStudentsSetMaxRoomChangesPerWeek':'ConstraintStudentsSetMaxRoomChangesPerDay',field=weekly?'Max_Room_Changes_Per_Week':'Max_Room_Changes_Per_Day';return `<${tag}>${ruleHead(r[2])}<Students>${x(r[0])}</Students><${field}>${Math.max(0,parseInt(r[1],10)||0)}</${field}><Active>true</Active><Comments>${x(r[1])}</Comments></${tag}>`;}),
@@ -1847,6 +1850,8 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
         prior.push(lesson);
       }
       if (schedule.length === acts.filter(item => item.on).length) {
+        for(const [category,field] of [['Teachers max gaps','te'],['Students max gaps','st']])for(const rule of C[category].filter(item=>item[3]&&item[2]===100)){const unit=maxChangeUnit(rule[1]),maximum=Number.parseInt(rule[1],10),excess=unit==='week'?Math.max(0,weeklyGaps(schedule,field,rule[0])-maximum):dailyGapExcess(schedule,field,rule[0],maximum,L.days,unit==='real day',field==='te'&&rule[4]?.allowOneDayExceptionPlusOne===true);if(excess>0)return false;}
+        for(const [category,field] of [['Teachers max hours','te'],['Students max hours','st']])for(const rule of C[category].filter(item=>item[3]&&item[2]===100))if(dailyHoursExcess(schedule,field,rule[0],Number.parseInt(rule[1],10),studentMeta,L.days,maxChangeUnit(rule[1])==='real day',L.hours)>0)return false;
         for(const [category,field] of [['Teachers max room changes','te'],['Students max room changes','st']]) for(const rule of C[category].filter(item=>item[3]&&item[2]===100)) if(roomChangesExcess(schedule,field,rule[0],Number.parseInt(rule[1],10),studentMeta,L.days,maxChangeUnit(rule[1]))>0)return false;
         for(const [category,field] of [['Teachers max building changes','te'],['Students max building changes','st']]) for(const rule of C[category].filter(item=>item[3]&&item[2]===100)) if(buildingChangesExcess(schedule,field,rule[0],Number.parseInt(rule[1],10),studentMeta,L.days,maxChangeUnit(rule[1]),C,rule[4]?.hStart!==undefined?rule[4]:null)>0)return false;
         for(const [category,field] of [['Teachers min building gaps','te'],['Students min building gaps','st']])for(const rule of C[category].filter(item=>item[3]&&item[2]===100))if(minBuildingGapsExcess(schedule,field,rule[0],Number.parseInt(rule[1],10),studentMeta,C)>0)return false;
@@ -2449,6 +2454,22 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
             if (!Number.isInteger(minimum) || minimum < 0 || minimum > L.hours.length) throw new Error(`Row ${i + 2}: minimum hours must be between 0 and the number of hours per day`);
             spec = {allowEmpty: (r.allow_empty_days || 'true').toLowerCase() !== 'false'};
           }
+          if(cat==='Teachers max hours'||cat==='Students max hours'){
+            const maximum=Number.parseInt(r.rule,10),realDay=maxChangeUnit(r.rule)==='real day',type=(r.xml_type||'').trim(),allowed=cat==='Teachers max hours'?['','ConstraintTeacherMaxHoursDailyRealDays','ConstraintTeachersMaxHoursDailyRealDays']:['','ConstraintStudentsSetMaxHoursDailyRealDays','ConstraintStudentsMaxHoursDailyRealDays'];
+            if(!/^\s*\d+\s*\/\s*(?:day|real\s+day)\s*$/i.test(r.rule)||!Number.isInteger(maximum)||maximum<0||maximum>(realDay?2*L.hours.length:L.hours.length))throw new Error(`Row ${i+2}: maximum hours must fit the selected day scope`);
+            if(realDay&&(S.fetMode!=='Mornings-Afternoons'||L.days.length%2!==0))throw new Error(`Row ${i+2}: real-day maximum hours require paired days in Mornings-Afternoons mode`);
+            if(realDay&&!allowed.includes(type))throw new Error(`Row ${i+2}: xml_type is not a valid FET real-day maximum-hours tag`);
+            if(realDay){r.rule=`${maximum} / real day`;spec={realDay:true,xmlType:type||(cat==='Teachers max hours'?'ConstraintTeacherMaxHoursDailyRealDays':'ConstraintStudentsSetMaxHoursDailyRealDays')};}
+            else r.rule=`${maximum} / day`;
+          }
+          if(cat==='Teachers max gaps'||cat==='Students max gaps'){
+            const maximum=Number.parseInt(r.rule,10),unit=maxChangeUnit(r.rule),max=unit==='day'?Math.max(0,L.hours.length-1):unit==='real day'?2*Math.max(0,L.hours.length-1):L.days.length*Math.max(0,L.hours.length-1),type=(r.xml_type||'').trim(),allowed=cat==='Teachers max gaps'?['','ConstraintTeacherMaxGapsPerRealDay','ConstraintTeachersMaxGapsPerRealDay']:['','ConstraintStudentsSetMaxGapsPerRealDay','ConstraintStudentsMaxGapsPerRealDay'];
+            if(!/^\s*\d+\s*\/\s*(?:day|week|real\s+day)\s*$/i.test(r.rule)||!Number.isInteger(maximum)||maximum<0||maximum>max)throw new Error(`Row ${i+2}: maximum gaps exceed the selected time-scope limit`);
+            if(unit==='real day'&&(S.fetMode!=='Mornings-Afternoons'||L.days.length%2!==0))throw new Error(`Row ${i+2}: real-day maximum gaps require paired days in Mornings-Afternoons mode`);
+            if(unit==='real day'&&!allowed.includes(type))throw new Error(`Row ${i+2}: xml_type is not a valid FET real-day maximum-gaps tag`);
+            if(unit==='real day'){const exception=(r.allow_one_day_exception_plus_one||'false').toLowerCase();if(cat==='Students max gaps'&&['true','1','yes','on'].includes(exception))throw new Error(`Row ${i+2}: FET only supports this exception for teacher maximum gaps`);spec={realDay:true,xmlType:type||(cat==='Teachers max gaps'?'ConstraintTeacherMaxGapsPerRealDay':'ConstraintStudentsSetMaxGapsPerRealDay'),...(cat==='Teachers max gaps'?{allowOneDayExceptionPlusOne:['true','1','yes','on'].includes(exception)}:{})};}
+            r.rule=`${maximum} / ${unit}`;
+          }
           if (cat === 'Teachers min days' || cat === 'Students min days') {
             const minimum=Number.parseInt(r.rule,10);
             if(!Number.isInteger(minimum)||minimum<0||minimum>L.days.length)throw new Error(`Row ${i+2}: minimum days must be between 0 and the number of days per week`);
@@ -2599,12 +2620,12 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
       const supported = new Set([
         'ConstraintBasicCompulsoryTime','ConstraintBasicCompulsorySpace',
         'ConstraintTeacherNotAvailableTimes','ConstraintStudentsSetNotAvailableTimes','ConstraintRoomNotAvailableTimes',
-        'ConstraintTeacherMaxGapsPerWeek','ConstraintTeacherMaxGapsPerDay','ConstraintTeachersMaxGapsPerWeek','ConstraintTeachersMaxGapsPerDay','ConstraintStudentsSetMaxGapsPerDay','ConstraintStudentsSetMaxGapsPerWeek','ConstraintStudentsMaxGapsPerDay','ConstraintStudentsMaxGapsPerWeek','ConstraintStudentsSetMaxDaysPerWeek','ConstraintStudentsMaxDaysPerWeek',
+        'ConstraintTeacherMaxGapsPerWeek','ConstraintTeacherMaxGapsPerDay','ConstraintTeachersMaxGapsPerWeek','ConstraintTeachersMaxGapsPerDay','ConstraintStudentsSetMaxGapsPerDay','ConstraintStudentsSetMaxGapsPerWeek','ConstraintStudentsMaxGapsPerDay','ConstraintStudentsMaxGapsPerWeek','ConstraintTeacherMaxGapsPerRealDay','ConstraintTeachersMaxGapsPerRealDay','ConstraintStudentsSetMaxGapsPerRealDay','ConstraintStudentsMaxGapsPerRealDay','ConstraintStudentsSetMaxDaysPerWeek','ConstraintStudentsMaxDaysPerWeek',
         'ConstraintTeacherMaxHoursContinuously','ConstraintTeachersMaxHoursContinuously','ConstraintStudentsSetMaxHoursContinuously','ConstraintStudentsMaxHoursContinuously',
         'ConstraintTeacherMaxSpanPerDay','ConstraintTeachersMaxSpanPerDay','ConstraintStudentsSetMaxSpanPerDay','ConstraintStudentsMaxSpanPerDay','ConstraintTeacherMaxSpanPerRealDay','ConstraintTeachersMaxSpanPerRealDay','ConstraintStudentsSetMaxSpanPerRealDay','ConstraintStudentsMaxSpanPerRealDay','ConstraintTeacherMinDaysPerWeek','ConstraintTeachersMinDaysPerWeek','ConstraintStudentsSetMinDaysPerWeek','ConstraintStudentsMinDaysPerWeek',
         'ConstraintTeacherMaxDaysPerWeek','ConstraintTeachersMaxDaysPerWeek',
         'ConstraintTeacherMinHoursDaily','ConstraintTeachersMinHoursDaily','ConstraintStudentsMinHoursDaily',
-        'ConstraintTeacherMaxHoursDaily','ConstraintTeachersMaxHoursDaily','ConstraintStudentsSetMaxHoursDaily','ConstraintStudentsMaxHoursDaily','ConstraintStudentsSetMinHoursDaily',
+        'ConstraintTeacherMaxHoursDaily','ConstraintTeachersMaxHoursDaily','ConstraintStudentsSetMaxHoursDaily','ConstraintStudentsMaxHoursDaily','ConstraintTeacherMaxHoursDailyRealDays','ConstraintTeachersMaxHoursDailyRealDays','ConstraintStudentsSetMaxHoursDailyRealDays','ConstraintStudentsMaxHoursDailyRealDays','ConstraintStudentsSetMinHoursDaily',
         'ConstraintTeacherMaxRoomChangesPerDay','ConstraintTeachersMaxRoomChangesPerDay','ConstraintStudentsSetMaxRoomChangesPerDay','ConstraintStudentsMaxRoomChangesPerDay','ConstraintTeacherMaxRoomChangesPerWeek','ConstraintTeachersMaxRoomChangesPerWeek','ConstraintStudentsSetMaxRoomChangesPerWeek','ConstraintStudentsMaxRoomChangesPerWeek','ConstraintTeacherMaxRoomChangesPerRealDay','ConstraintTeachersMaxRoomChangesPerRealDay','ConstraintStudentsSetMaxRoomChangesPerRealDay','ConstraintStudentsMaxRoomChangesPerRealDay',
         'ConstraintTeacherMaxBuildingChangesPerDay','ConstraintTeachersMaxBuildingChangesPerDay','ConstraintStudentsSetMaxBuildingChangesPerDay','ConstraintStudentsMaxBuildingChangesPerDay','ConstraintTeacherMaxBuildingChangesPerWeek','ConstraintTeachersMaxBuildingChangesPerWeek','ConstraintStudentsSetMaxBuildingChangesPerWeek','ConstraintStudentsMaxBuildingChangesPerWeek','ConstraintTeacherMaxBuildingChangesPerRealDay','ConstraintTeachersMaxBuildingChangesPerRealDay','ConstraintStudentsSetMaxBuildingChangesPerRealDay','ConstraintStudentsMaxBuildingChangesPerRealDay','ConstraintTeacherMaxBuildingChangesPerDayInInterval','ConstraintTeachersMaxBuildingChangesPerDayInInterval','ConstraintStudentsSetMaxBuildingChangesPerDayInInterval','ConstraintStudentsMaxBuildingChangesPerDayInInterval','ConstraintTeacherMinGapsBetweenBuildingChanges','ConstraintTeachersMinGapsBetweenBuildingChanges','ConstraintStudentsSetMinGapsBetweenBuildingChanges','ConstraintStudentsMinGapsBetweenBuildingChanges',
         'ConstraintBreakTimes','ConstraintActivitiesSameStartingTime','ConstraintActivitiesSameStartingDay','ConstraintActivitiesSameStartingHour','ConstraintActivitiesSameRoomIfConsecutive','ConstraintActivitiesOccupyMaxDifferentRooms',
@@ -2718,16 +2739,19 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
         else if (node.tagName === 'ConstraintTeacherNotAvailableTimes') readUnavailable(node, 'Teachers not available', 'te', 'Teacher');
         else if (node.tagName === 'ConstraintStudentsSetNotAvailableTimes') readUnavailable(node, 'Students not available', 'st', 'Students');
         else if (node.tagName === 'ConstraintRoomNotAvailableTimes') readUnavailable(node, 'Rooms not available', 'r', 'Room');
-        else if (['ConstraintTeacherMaxGapsPerWeek','ConstraintTeacherMaxGapsPerDay','ConstraintTeachersMaxGapsPerWeek','ConstraintTeachersMaxGapsPerDay','ConstraintStudentsSetMaxGapsPerDay','ConstraintStudentsSetMaxGapsPerWeek','ConstraintStudentsMaxGapsPerDay','ConstraintStudentsMaxGapsPerWeek'].includes(node.tagName)) {
+        else if (['ConstraintTeacherMaxGapsPerWeek','ConstraintTeacherMaxGapsPerDay','ConstraintTeachersMaxGapsPerWeek','ConstraintTeachersMaxGapsPerDay','ConstraintStudentsSetMaxGapsPerDay','ConstraintStudentsSetMaxGapsPerWeek','ConstraintStudentsMaxGapsPerDay','ConstraintStudentsMaxGapsPerWeek','ConstraintTeacherMaxGapsPerRealDay','ConstraintTeachersMaxGapsPerRealDay','ConstraintStudentsSetMaxGapsPerRealDay','ConstraintStudentsMaxGapsPerRealDay'].includes(node.tagName)) {
           if (weight !== 100) throw new Error('FET maximum-gap constraints must be compulsory at 100%');
-          const teacherRule=node.tagName.startsWith('ConstraintTeacher'), targets=resourceTargetsFor(node,teacherRule?'teacher':'student'), unit=node.tagName.endsWith('PerDay')?'day':'week', value=Number(textAt(node,'Max_Gaps'));
-          const max=unit==='day'?Math.max(0,hours.length-1):days.length*Math.max(0,hours.length-1);
+          const teacherRule=node.tagName.startsWith('ConstraintTeacher'),realDay=node.tagName.endsWith('PerRealDay'),targets=resourceTargetsFor(node,teacherRule?'teacher':'student'),unit=realDay?'real day':node.tagName.endsWith('PerDay')?'day':'week', value=Number(textAt(node,'Max_Gaps')),exceptionText=textAt(node,'Allow_One_Day_Exception_Plus_One','false').trim().toLowerCase();
+          if(realDay&&(mode!=='Mornings-Afternoons'||days.length%2!==0))throw new Error('Real-day maximum-gap constraints require paired days in FET Mornings-Afternoons mode');
+          if(realDay&&teacherRule&&!['true','false'].includes(exceptionText))throw new Error('Real-day teacher maximum-gap exception must be true or false');
+          const max=unit==='day'?Math.max(0,hours.length-1):unit==='real day'?Math.max(0,2*(hours.length-1)):days.length*Math.max(0,hours.length-1);
           if(!Number.isInteger(value)||value<0||value>max)throw new Error('Maximum-gap constraint refers to an invalid gap count');
-          for(const target of targets)constraints[teacherRule?'Teachers max gaps':'Students max gaps'].push([target,`${value} / ${unit}`,100,1]);
-        } else if (['ConstraintTeacherMaxHoursDaily','ConstraintTeachersMaxHoursDaily','ConstraintStudentsSetMaxHoursDaily','ConstraintStudentsMaxHoursDaily'].includes(node.tagName)) {
-          const teacherRule=node.tagName.startsWith('ConstraintTeacher'), targets=resourceTargetsFor(node,teacherRule?'teacher':'student'), maximum=Number(textAt(node,'Maximum_Hours_Daily'));
-          if(!Number.isInteger(maximum)||maximum<0||maximum>hours.length)throw new Error('Maximum-hours constraint refers to invalid data');
-          for(const target of targets)constraints[teacherRule?'Teachers max hours':'Students max hours'].push([target,`${maximum} / day`,weight,1]);
+          for(const target of targets)constraints[teacherRule?'Teachers max gaps':'Students max gaps'].push([target,`${value} / ${unit}`,100,1,realDay?{realDay:true,xmlType:node.tagName,...(teacherRule?{allowOneDayExceptionPlusOne:exceptionText==='true'}:{})}:undefined]);
+        } else if (['ConstraintTeacherMaxHoursDaily','ConstraintTeachersMaxHoursDaily','ConstraintStudentsSetMaxHoursDaily','ConstraintStudentsMaxHoursDaily','ConstraintTeacherMaxHoursDailyRealDays','ConstraintTeachersMaxHoursDailyRealDays','ConstraintStudentsSetMaxHoursDailyRealDays','ConstraintStudentsMaxHoursDailyRealDays'].includes(node.tagName)) {
+          const teacherRule=node.tagName.startsWith('ConstraintTeacher'),realDay=node.tagName.endsWith('RealDays'),targets=resourceTargetsFor(node,teacherRule?'teacher':'student'),maximum=Number(textAt(node,'Maximum_Hours_Daily'));
+          if(realDay&&(mode!=='Mornings-Afternoons'||days.length%2!==0))throw new Error('Real-day maximum-hours constraints require paired days in FET Mornings-Afternoons mode');
+          if(!Number.isInteger(maximum)||maximum<0||maximum>(realDay?2*hours.length:hours.length))throw new Error('Maximum-hours constraint refers to invalid data');
+          for(const target of targets)constraints[teacherRule?'Teachers max hours':'Students max hours'].push([target,`${maximum} / ${realDay?'real day':'day'}`,weight,1,realDay?{realDay:true,xmlType:node.tagName}:undefined]);
         } else if (['ConstraintTeacherMaxHoursContinuously','ConstraintTeachersMaxHoursContinuously','ConstraintStudentsSetMaxHoursContinuously','ConstraintStudentsMaxHoursContinuously'].includes(node.tagName)) {
           const teacherRule=node.tagName.startsWith('ConstraintTeacher'), targets=resourceTargetsFor(node,teacherRule?'teacher':'student'), maximum=Number(textAt(node,'Maximum_Hours_Continuously'));
           if(!Number.isInteger(maximum)||maximum<0||maximum>hours.length)throw new Error('Maximum consecutive-hours constraint refers to invalid data');
@@ -2926,17 +2950,18 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
       }
       for (const [category, field, defaultUnit] of [['Teachers max gaps','te','week'],['Students max gaps','st','day']]) {
         for (const rule of constraints[category]) {
-          const unit = /\/\s*day/i.test(rule[1]) ? 'day' : /\/\s*week/i.test(rule[1]) ? 'week' : defaultUnit;
+          const parsedUnit=maxChangeUnit(rule[1]),unit=rule[1]?parsedUnit:defaultUnit;
           const maximum = Number.parseInt(rule[1], 10), relevant = scheduled.filter(lesson => field === 'st' ? studentSetsOverlap(lesson.st, rule[0], nextStudentMeta) : lesson[field] === rule[0]);
+          if(unit==='real day'){if(dailyGapExcess(scheduled,field,rule[0],maximum,days,true,field==='te'&&rule[4]?.allowOneDayExceptionPlusOne===true,nextStudentMeta)>0)throw new Error(`Locked placements exceed the maximum real-day gaps for ${rule[0]}`);continue;}
+          if(unit==='day'){if(dailyGapExcess(scheduled,field,rule[0],maximum,days,false,false,nextStudentMeta)>0)throw new Error(`Locked placements exceed the maximum daily gaps for ${rule[0]}`);continue;}
           let weeklyGapsFound = 0;
-          const daysToCheck = unit === 'week' ? days.map((_, index) => index) : [...new Set(relevant.map(lesson => lesson.d))];
+          const daysToCheck = days.map((_, index) => index);
           for (const d of daysToCheck) {
             const occupied = new Set();
             for (const lesson of relevant.filter(item => item.d === d)) for (let h = lesson.h; h < lesson.h + lesson.n; h++) occupied.add(h);
             let dailyGaps = 0;
             if (occupied.size) for (let h = Math.min(...occupied); h <= Math.max(...occupied); h++) if (!occupied.has(h)) dailyGaps++;
             weeklyGapsFound += dailyGaps;
-            if (unit === 'day' && dailyGaps > maximum) throw new Error(`Locked placements exceed the maximum daily gaps for ${rule[0]}`);
           }
           if (unit === 'week' && weeklyGapsFound > maximum) throw new Error(`Locked placements exceed the maximum weekly gaps for ${rule[0]}`);
         }
@@ -2944,8 +2969,8 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
       for (const [category, field] of [['Teachers max hours','te'],['Students max hours','st']]) {
         for (const rule of constraints[category]) {
           if (rule[2] !== 100) continue;
-          const maximum = Number.parseInt(rule[1], 10);
-          if (days.some((_, day) => dailyHoursFor(scheduled, field, rule[0], day, nextStudentMeta) > maximum)) throw new Error(`Locked placements exceed the maximum daily hours for ${rule[0]}`);
+          const maximum = Number.parseInt(rule[1], 10),realDay=maxChangeUnit(rule[1])==='real day';
+          if (dailyHoursExcess(scheduled,field,rule[0],maximum,nextStudentMeta,days,realDay,hours)>0) throw new Error(`Locked placements exceed the maximum ${realDay?'real-day':'daily'} hours for ${rule[0]}`);
         }
       }
       for (const rule of constraints['Teachers max days']) {
@@ -2968,6 +2993,7 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
       for(const [category,field] of [['Teachers max building changes','te'],['Students max building changes','st']]) for(const rule of constraints[category]) if(rule[3]&&rule[2]===100&&buildingChangesExcess(scheduled,field,rule[0],Number.parseInt(rule[1],10),nextStudentMeta,days,maxChangeUnit(rule[1]),constraints,rule[4]?.hStart!==undefined?rule[4]:null)>0)throw new Error(`Locked placements exceed the maximum building changes for ${rule[0]}`);
       for(const [category,field] of [['Teachers min building gaps','te'],['Students min building gaps','st']])for(const rule of constraints[category])if(rule[2]===100&&minBuildingGapsExcess(scheduled,field,rule[0],Number.parseInt(rule[1],10),nextStudentMeta,constraints,days)>0)throw new Error(`Locked placements violate minimum gaps between building changes for ${rule[0]}`);
       if (scheduled.length === activities.filter(item => item.on).length) {
+        for(const [category,field] of [['Teachers max gaps','te'],['Students max gaps','st']])for(const rule of constraints[category]){const unit=maxChangeUnit(rule[1]),maximum=Number.parseInt(rule[1],10),excess=unit==='week'?Math.max(0,weeklyGaps(scheduled,field,rule[0],nextStudentMeta,days)-maximum):dailyGapExcess(scheduled,field,rule[0],maximum,days,unit==='real day',field==='te'&&rule[4]?.allowOneDayExceptionPlusOne===true,nextStudentMeta);if(rule[2]===100&&excess>0)throw new Error(`Locked placements exceed the maximum ${unit==='week'?'weekly':unit==='real day'?'real-day':'daily'} gaps for ${rule[0]}`);}
         for (const rule of constraints['Students min hours']) if (rule[2] === 100) {
           const minimum=Number.parseInt(rule[1],10), allowEmpty=rule[4]?.allowEmpty!==false;
           for(let day=0;day<days.length;day++){const count=dailyHoursFor(scheduled,'st',rule[0],day,nextStudentMeta);if((!allowEmpty||count>0)&&count<minimum)throw new Error(`Locked placements violate the minimum daily hours for student set ${rule[0]}`);}
@@ -3219,6 +3245,8 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
           if (category === 'Teachers min days' && (!/^\s*\d+\s*\/\s*week\s*$/i.test(description) || Number.parseInt(description,10) > nextResources.days.length)) throw new Error(`Teachers min days rule ${index + 1} has an invalid weekly limit`);
           if (category === 'Students min days' && (!/^\s*\d+\s*\/\s*week\s*$/i.test(description) || Number.parseInt(description,10) > nextResources.days.length)) throw new Error(`Students min days rule ${index + 1} has an invalid weekly limit`);
           if (category === 'Students min hours' && (!/^\s*\d+\s*\/\s*day\s*$/i.test(description) || Number.parseInt(description,10) > nextResources.hours.length)) throw new Error(`Students min hours rule ${index + 1} has an invalid daily limit`);
+          if(['Teachers max gaps','Students max gaps'].includes(category)){const unit=maxChangeUnit(description),maximum=Number.parseInt(description,10),realTags=category==='Teachers max gaps'?['ConstraintTeacherMaxGapsPerRealDay','ConstraintTeachersMaxGapsPerRealDay']:['ConstraintStudentsSetMaxGapsPerRealDay','ConstraintStudentsMaxGapsPerRealDay'],max=unit==='real day'?2*(nextResources.hours.length-1):unit==='week'?nextResources.days.length*(nextResources.hours.length-1):nextResources.hours.length-1;if(!/^\s*\d+\s*\/\s*(?:day|week|real\s+day)\s*$/i.test(description)||maximum<0||maximum>max)throw new Error(`${category} rule ${index+1} has an invalid maximum-gap limit`);if(unit==='real day'&&(backup.mode!=='Mornings-Afternoons'||nextResources.days.length%2!==0))throw new Error(`${category} rule ${index+1} requires paired Mornings-Afternoons days`);if(unit==='real day'&&spec?.xmlType&&!realTags.includes(spec.xmlType))throw new Error(`${category} rule ${index+1} has an invalid real-day FET type`);if(unit==='real day'&&category==='Teachers max gaps'&&spec?.allowOneDayExceptionPlusOne!==undefined&&typeof spec.allowOneDayExceptionPlusOne!=='boolean')throw new Error(`${category} rule ${index+1} has an invalid exception setting`);if(unit==='real day'&&category==='Students max gaps'&&spec?.allowOneDayExceptionPlusOne===true)throw new Error(`${category} rule ${index+1} uses a teacher-only exception`);if(unit==='real day')normalizedSpec={...(spec&&typeof spec==='object'&&!Array.isArray(spec)?spec:{}),realDay:true,xmlType:spec?.xmlType||realTags[0],...(category==='Teachers max gaps'?{allowOneDayExceptionPlusOne:spec?.allowOneDayExceptionPlusOne===true}:{})};else if(spec?.realDay)throw new Error(`${category} rule ${index+1} has inconsistent real-day metadata`);}
+          if(['Teachers max hours','Students max hours'].includes(category)){const unit=maxChangeUnit(description),realDay=unit==='real day',maximum=Number.parseInt(description,10),tags=category==='Teachers max hours'?['ConstraintTeacherMaxHoursDailyRealDays','ConstraintTeachersMaxHoursDailyRealDays']:['ConstraintStudentsSetMaxHoursDailyRealDays','ConstraintStudentsMaxHoursDailyRealDays'];if(!/^\s*\d+\s*\/\s*(?:day|real\s+day)\s*$/i.test(description)||maximum<0||maximum>(realDay?2*nextResources.hours.length:nextResources.hours.length))throw new Error(`${category} rule ${index+1} has an invalid maximum-hours limit`);if(realDay&&(backup.mode!=='Mornings-Afternoons'||nextResources.days.length%2!==0))throw new Error(`${category} rule ${index+1} requires paired Mornings-Afternoons days`);if(realDay&&spec?.xmlType&&!tags.includes(spec.xmlType))throw new Error(`${category} rule ${index+1} has an invalid real-day FET type`);if(realDay)normalizedSpec={...(spec&&typeof spec==='object'&&!Array.isArray(spec)?spec:{}),realDay:true,xmlType:spec?.xmlType||tags[0]};else if(spec?.realDay)throw new Error(`${category} rule ${index+1} has inconsistent real-day metadata`);}
           if (category === 'Students min hours' && spec?.allowEmpty !== undefined && typeof spec.allowEmpty !== 'boolean') throw new Error(`Students min hours rule ${index + 1} has an invalid empty-days setting`);
           if (category === 'Activity preferred room' && (!spec || !Array.isArray(spec.rooms||[spec.room]) || !(spec.rooms||[spec.room]).length || new Set(spec.rooms||[spec.room]).size!==(spec.rooms||[spec.room]).length || (spec.rooms||[spec.room]).some(room=>!nextResources.room.includes(room)))) throw new Error(`Activity preferred room rule ${index + 1} has invalid rooms`);
           if (['Preferred rooms by subject','Preferred rooms by tag','Preferred rooms by subject and tag'].includes(category) && (!Array.isArray(spec?.rooms) || !spec.rooms.length || new Set(spec.rooms).size !== spec.rooms.length || spec.rooms.some(room => !nextResources.room.includes(room)))) throw new Error(`${category} rule ${index + 1} has invalid preferred rooms`);
@@ -3326,11 +3354,12 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
       }
       for(const rule of nextConstraints['Activities same room if consecutive']) if(rule[3]&&rule[2]===100) for(let i=0;i<nextSchedule.length;i++) for(const other of nextSchedule.slice(i+1)) if(rule[4].ids.includes(nextSchedule[i].id)&&rule[4].ids.includes(other.id)&&nextSchedule[i].d===other.d&&(nextSchedule[i].h+nextSchedule[i].n===other.h||other.h+other.n===nextSchedule[i].h)&&nextSchedule[i].r!==other.r)throw new Error('The backup timetable violates same-room-if-consecutive');
       for(const rule of nextConstraints['Activities max different rooms'])if(rule[3]&&rule[2]===100&&new Set(nextSchedule.filter(item=>rule[4].ids.includes(item.id)).map(item=>item.r)).size>Number(rule[1]))throw new Error('The backup timetable exceeds maximum different rooms');
+      for(const [category,field] of [['Teachers max gaps','te'],['Students max gaps','st']])for(const rule of nextConstraints[category])if(rule[3]&&rule[2]===100){const unit=maxChangeUnit(rule[1]),maximum=Number.parseInt(rule[1],10),excess=unit==='week'?Math.max(0,weeklyGaps(nextSchedule,field,rule[0],nextStudentMeta,nextResources.days)-maximum):dailyGapExcess(nextSchedule,field,rule[0],maximum,nextResources.days,unit==='real day',field==='te'&&rule[4]?.allowOneDayExceptionPlusOne===true,nextStudentMeta);if(excess>0)throw new Error(`The backup timetable exceeds the maximum ${unit==='week'?'weekly':unit==='real day'?'real-day':'daily'} gaps for ${rule[0]}`);}
       for (const [category, field] of [['Teachers max hours','te'],['Students max hours','st']]) {
         for (const rule of nextConstraints[category]) {
           if (rule[2] !== 100) continue;
-          const maximum = Number.parseInt(rule[1], 10);
-          if (nextResources.days.some((_, day) => dailyHoursFor(nextSchedule, field, rule[0], day, nextStudentMeta) > maximum)) throw new Error(`The backup timetable exceeds the maximum daily hours for ${rule[0]}`);
+          const maximum = Number.parseInt(rule[1], 10),realDay=maxChangeUnit(rule[1])==='real day';
+          if (dailyHoursExcess(nextSchedule,field,rule[0],maximum,nextStudentMeta,nextResources.days,realDay,nextResources.hours)>0) throw new Error(`The backup timetable exceeds the maximum ${realDay?'real-day':'daily'} hours for ${rule[0]}`);
         }
       }
       for (const rule of nextConstraints['Teachers max days']) {
@@ -3685,7 +3714,7 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
             <h2>Edit constraint</h2>
             <div><b>${esc(r[0])}</b></div>
             <div style="color:var(--mut);font-size:12.5px">${esc(r[1])}${r[4]?.hStart!==undefined?` · ${esc(L.hours[r[4].hStart]||'')}–${esc(L.hours[r[4].hEnd]||'')}`:''}</div>
-            ${S.cat==='Teachers max span'&&rs.length?`<label style="display:flex;align-items:center;gap:9px;margin:12px 0"><input id="spanException" type="checkbox" ${r[4]?.allowOneDayExceptionPlusOne===true?'checked':''}>${maxChangeUnit(r[1])==='real day'?(S.lang?'Ruhusu siku halisi moja iwe na kipindi 1 zaidi':'Allow one real day to exceed span by 1 period'):(S.lang?'Ruhusu siku moja iwe na kipindi 1 zaidi':'Allow one day to exceed span by 1 period')}</label>`:''}
+            ${(S.cat==='Teachers max span'||S.cat==='Teachers max gaps')&&maxChangeUnit(r[1])==='real day'&&rs.length?`<label style="display:flex;align-items:center;gap:9px;margin:12px 0"><input id="spanException" type="checkbox" ${r[4]?.allowOneDayExceptionPlusOne===true?'checked':''}>${S.cat==='Teachers max gaps'?(S.lang?'Ruhusu siku halisi moja iwe na pengo 1 zaidi':'Allow one real day to exceed the gap limit by 1'):(S.lang?'Ruhusu siku halisi moja iwe na kipindi 1 zaidi':'Allow one real day to exceed span by 1 period')}</label>`:''}
             <label for="w">Weight: <b id="wv">${r[2]}% ${weightLabel(r[2])}</b></label>
             <input id="w" type="range" min="${fixedWeight ? 100 : 0}" max="100" step="0.1" value="${fixedWeight ? 100 : r[2]}" class="${fixedWeight || r[2] === 100 ? 'cmp' : ''}" ${fixedWeight ? 'disabled' : ''}>
             ${fixedWeight ? '<p style="margin:0;color:var(--mut);font-size:12px">FET requires availability and maximum gaps constraints to be compulsory at 100%.</p>' : ''}
@@ -4092,6 +4121,8 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
         if(sameRoomConsecutiveGroupsFor(l.id).some(rule=>rule[2]===100&&rule[4].ids.some(id=>id!==l.id&&proposed.some(other=>other.id===id&&other.d===o.d&&(other.h+other.n===o.h||o.h+l.n===other.h)&&other.r!==l.r))))return toast('Consecutive linked activities must use the same room',true);
         if(C['Activities max different rooms'].some(rule=>rule[3]&&rule[2]===100&&rule[4].ids.includes(l.id)&&new Set(proposed.filter(item=>rule[4].ids.includes(item.id)).map(item=>item.r)).size>Number(rule[1])))return toast('That move exceeds the linked activities room limit',true);
         if ([['Teachers max continuous','te'],['Students max continuous','st']].some(([category,field]) => C[category].some(rule => rule[3] && rule[2] === 100 && continuousHoursExcess(proposed, field, rule[0], Number.parseInt(rule[1],10)) > 0))) return toast('That move exceeds a compulsory consecutive-hours limit', true);
+        if ([['Teachers max hours','te'],['Students max hours','st']].some(([category,field])=>C[category].some(rule=>rule[3]&&rule[2]===100&&dailyHoursExcess(proposed,field,rule[0],Number.parseInt(rule[1],10),studentMeta,L.days,maxChangeUnit(rule[1])==='real day',L.hours)>0)))return toast('That move exceeds a compulsory daily-hours limit',true);
+        if([['Teachers max gaps','te'],['Students max gaps','st']].some(([category,field])=>C[category].some(rule=>{if(!rule[3]||rule[2]!==100)return false;const unit=maxChangeUnit(rule[1]),maximum=Number.parseInt(rule[1],10);return unit==='week'?weeklyGaps(proposed,field,rule[0])-maximum>0:dailyGapExcess(proposed,field,rule[0],maximum,L.days,unit==='real day',field==='te'&&rule[4]?.allowOneDayExceptionPlusOne===true)>0;})))return toast('That move exceeds a compulsory maximum-gaps limit',true);
         if ([['Teachers max span','te'],['Students max span','st']].some(([category,field]) => C[category].some(rule => rule[3] && rule[2] === 100 && dailySpanExcess(proposed,field,rule[0],Number.parseInt(rule[1],10),studentMeta,L.days,field==='te'&&rule[4]?.allowOneDayExceptionPlusOne===true,maxChangeUnit(rule[1])==='real day') > 0))) return toast('That move exceeds a compulsory daily span limit', true);
         if ([['Teachers max room changes','te'],['Students max room changes','st']].some(([category,field])=>C[category].some(rule=>rule[3]&&rule[2]===100&&roomChangesExcess(proposed,field,rule[0],Number.parseInt(rule[1],10),studentMeta,L.days,maxChangeUnit(rule[1]))>0))) return toast('That move exceeds a compulsory room-change limit',true);
         if ([['Teachers max building changes','te'],['Students max building changes','st']].some(([category,field])=>C[category].some(rule=>rule[3]&&rule[2]===100&&buildingChangesExcess(proposed,field,rule[0],Number.parseInt(rule[1],10),studentMeta,L.days,maxChangeUnit(rule[1]),C,rule[4]?.hStart!==undefined?rule[4]:null)>0))) return toast('That move exceeds a compulsory building-change limit',true);
@@ -4210,11 +4241,11 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
       if (t.id === 'tf') { S.tf = t.value; draw(); }
       if (t.id === 'ent') { S.ent = t.value; S.ls = null; draw(); }
       if (t.id === 'spanException') {
-        const rule=C['Teachers max span'][S.crow];
+        const rule=C[S.cat][S.crow];
         if(!rule)return;
         rule[4]={...(rule[4]&&typeof rule[4]==='object'&&!Array.isArray(rule[4])?rule[4]:{}),allowOneDayExceptionPlusOne:t.checked};
         LS=[];S.ls=null;S.conf=0;S.done.gen=0;
-        note('Updated teacher span exception',`${rule[0]} — ${t.checked?'one day may exceed by one period':'no exception'}`);
+        note(S.cat==='Teachers max gaps'?'Updated teacher real-day gap exception':'Updated teacher span exception',`${rule[0]} — ${t.checked?'one real day may exceed by one':'no exception'}`);
         saveProject();draw();toast(S.lang?'Isipokuwa cha span kimehifadhiwa':'Teacher span exception saved');
       }
       if (t.id === 'csvFile' && t.files && t.files[0]) {
