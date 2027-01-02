@@ -40,9 +40,11 @@ Reads carry same-origin session credentials and retry one time for network and g
 
 ## Mornings-Afternoons real-day rule path (0.70)
 
-The constraint adapters validate real-day span and room/building change rules against the project mode and paired half-day count. For a valid Mornings-Afternoons project, the solver evaluator and complete timetable checks group a placement using `floor(dayIndex / 2)`. CSV, backup, manual move checks, and FET XML import/export consume the same real-day scope. Interval-scoped building changes remain day-based until interval semantics across both pseudo-days are implemented.
+The constraint adapters validate real-day span and room/building change rules against the project mode and paired half-day count. For a valid Mornings-Afternoons project, the solver evaluator and complete timetable checks group a placement using `floor(dayIndex / 2)`. CSV, backup, manual move checks, and FET XML import/export consume the same real-day scope. Interval-scoped building changes apply the selected hour bounds to both halves before counting transitions across the real-day pair.
 
 Real-day maximum hours and gaps share the validated scope. Teacher hours sum activity duration, student-set hours count a union across each pseudo-day with the afternoon cells offset, and daily gap counts are accumulated across each pair. Teacher max-gap rules can retain the one-real-day-plus-one exception. The solver, complete schedule validator, locked FET placement checks, manual grid moves, backup validator, and CSV/XML adapters consume this representation.
+
+Student-set maximum continuous hours per real day uses the paired-mode validator and retains the `ConstraintStudentsSetMaxHoursContinuouslyRealDays` type. Solver and manual checks reuse consecutive-run evaluation per pseudo-day, which allows the midday break to interrupt a run. CSV and backup carry the XML type and real-day marker.
 
 ## Unavailability rule import normalization (0.61)
 
@@ -364,5 +366,7 @@ Two student sets conflict when they are equal or one is an ancestor of the other
 | 0.69 | 2027-01-02 | Added migration of legacy activity fields during cloud and project backup restore. |
 | 0.70 | 2027-01-03 | Added a validated paired real-day scope for maximum span and room/building changes across solver and interchange layers. |
 | 0.71 | 2027-01-03 | Extended the paired real-day scope to maximum hours and gaps, including the teacher exception; weighted planning estimate is 85%. |
+| 0.72 | 2027-01-03 | Added paired real-day interval building-change constraints through adapters, solver, backup, and manual validation. |
+| 0.73 | 2027-01-03 | Added student-set maximum consecutive hours per real day through FET interchange, CSV, backup, solver, and manual checks. |
 
 Related documents: [SRS](SRS.md), [SDD](SDD.md), [FET Parity Tracker](FET_PARITY_TRACKER.md), [Documentation Change Log](DOCUMENTATION_CHANGELOG.md).

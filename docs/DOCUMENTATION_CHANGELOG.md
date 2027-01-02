@@ -1,5 +1,17 @@
 # Documentation Change Log and Update Policy
 
+## 2027-01-03 — Add real-day interval building-change constraints
+
+- Extend teacher and student-set building-change limits to hour intervals across paired Mornings-Afternoons days.
+- Carry the interval and FET XML type through CSV, project backup, solver checks, manual moves, and XML interchange.
+- Update SRS, SDD, system architecture, and parity tracker; set the weighted planning estimate to 88% pending native FET round-trip verification.
+
+## 2027-01-03 — Add student-set continuous-hours real-day rule
+
+- Support FET's student-set maximum consecutive-hours-per-real-day rule in paired Mornings-Afternoons mode.
+- Preserve the FET XML type and real-day scope through file import/export, constraints CSV, project backups, and solver/manual checks.
+- Update requirements and architecture documents; weighted planning estimate rounds to 90%, with native FET round-trip still outstanding.
+
 ## 2027-01-03 — Extend real-day workload limits
 
 - Add Mornings-Afternoons teacher/student-set maximum hours and maximum gaps per real day.
