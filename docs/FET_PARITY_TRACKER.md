@@ -105,7 +105,7 @@ The downloaded university FET sample still cannot be imported as a whole because
 
 | Priority | Work item | Completion evidence |
 |---:|---|---|
-| 1 | Complete `.fet` round-trip in native FET 7.14.2 on the target PC for the newly added real-day interval tags. | Save the opened ATC-named project in FET, reimport that saved file into ATC, and compare resources, constraints, activities, and placements. |
+| 1 | Verify native FET 7.14.2 round-trip for real-day interval and activity-tag hour constraints. | Open and save a representative ATC export in FET, reimport it into ATC, and compare resources, constraint tags/values, activities, and placements. |
 | 2 | Verify Python/H2 runtime and persistence on the target PC. | Start backend, verify health/read/write/restart using a real project. |
 | 3 | Complete student activity grouping and remaining common constraint types. | Groups and rules retain scope through CSV, backup, solve, and FET interchange. |
 

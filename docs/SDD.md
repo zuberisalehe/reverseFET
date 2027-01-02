@@ -79,7 +79,7 @@ The complete-search fallback computes a stable state key from sorted `(activityI
 
 ## Daily building-change intervals (0.66)
 
-Building-change rules may carry `{hStart, hEnd, xmlType}`. `buildingChangesExcess` filters each day's teacher or hierarchy-aware student activity sequence to activities whose start hour is in `[hStart, hEnd)`, then counts building transitions. Candidate score deltas, full schedule checks, backup validation, and move validation all pass the same interval. The XML adapter recognizes FET's teacher(s)/students-set interval tags and expands global scopes into per-resource rules; export writes the canonical per-resource FET form. Constraints CSV reuses `start_hour`, `end_hour`, and `xml_type`. FET real-day interval rules are rejected because no AM/PM day-pair model exists.
+Building-change rules may carry `{hStart, hEnd, realDay, xmlType}`. `buildingChangesExcess` filters each daily or paired real-day teacher/student activity sequence to activities whose start hour is in `[hStart, hEnd)`, then counts building transitions. Candidate score deltas, full schedule checks, backup validation, and move validation all pass the same interval. The XML adapter recognizes FET's teacher(s)/students-set day and real-day interval tags and expands global scopes into per-resource rules; export writes the canonical per-resource FET form. Constraints CSV reuses `start_hour`, `end_hour`, and `xml_type`. Real-day intervals require an even number of pseudo-days in Mornings-Afternoons mode.
 
 ## Minimum gaps between building changes (0.67)
 

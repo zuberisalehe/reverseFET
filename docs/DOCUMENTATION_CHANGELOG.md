@@ -24,6 +24,11 @@
 - Preserve the rule through global and individual FET XML forms, CSV, backups, solver scoring, timetable validation, and manual moves.
 - Update the SRS, SDD, architecture, and parity tracker; weighted planning estimate is 94.70%, rounded to 95%, pending native FET round-trip verification.
 
+## 2027-01-03 — Align real-day interval documentation
+
+- Remove stale statements that said real-day building-change intervals were unsupported.
+- Move the next verification item to native FET round-trip checks for the new real-day and activity-tag constraint forms.
+
 ## 2027-01-03 — Extend real-day workload limits
 
 - Add Mornings-Afternoons teacher/student-set maximum hours and maximum gaps per real day.
