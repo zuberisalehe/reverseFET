@@ -78,7 +78,7 @@ The deployed UI confirmed that the affected project restored through Neon and th
 
 ## Teacher maximum-span exception (0.75)
 
-The FET adapter maps `Allow_One_Day_Exception_Plus_One` into `Teachers max span` rule metadata and writes it back on export. `dailySpanExcess` applies at most one period of exception across the teacher's days and is shared by candidate scoring, full-schedule checks, FET locked-placement validation, project-backup validation, and manual timetable moves. Constraints CSV uses `allow_one_day_exception_plus_one`; backup snapshots carry the boolean in the existing rule spec.
+The FET adapter maps `Allow_One_Day_Exception_Plus_One` into `Teachers max span` rule metadata and writes it back on export. `dailySpanExcess` applies at most one period of exception across the teacher's days and is shared by candidate scoring, full-schedule checks, FET locked-placement validation, project-backup validation, and manual timetable moves. Constraints CSV uses `allow_one_day_exception_plus_one`; backup snapshots carry the boolean in the existing rule spec. A bilingual checkbox in the Constraints editor updates the rule and clears generated placements so the next solve uses the changed policy.
 
 ## Cloud persistence addendum (0.51)
 

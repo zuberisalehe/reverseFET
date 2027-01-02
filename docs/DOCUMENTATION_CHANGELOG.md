@@ -4,6 +4,7 @@
 
 - Import/export FET `Allow_One_Day_Exception_Plus_One` and preserve it in the constraints CSV and project backup.
 - Apply the single extra-period allowance in solver scoring, full schedule and locked-placement validation, backup restore, and manual moves.
+- Add a bilingual checkbox to the Constraints editor so users can change the option without editing CSV.
 - Updated SRS, SDD, architecture, and parity tracker; estimated parity moves to 77% pending broader native FET round-trip evidence.
 
 ## 2027-01-02 — Repair and verify cloud student-set restore

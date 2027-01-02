@@ -6,7 +6,7 @@
 
 ## Teacher maximum-span exception (0.75)
 
-`Teachers max span` stores `{allowOneDayExceptionPlusOne}` in the rule spec. The daily-span evaluator subtracts at most one unit of overage across the teacher's week when enabled, which permits one day at limit plus one period but leaves all other overage compulsory or scored normally. The flag is imported from and exported to FET XML, preserved by constraints CSV and project backup, and used in incremental solver scoring, complete-schedule validation, imported-placement validation, backup restore, and manual moves. Student-set span rules keep the flag false.
+`Teachers max span` stores `{allowOneDayExceptionPlusOne}` in the rule spec. The daily-span evaluator subtracts at most one unit of overage across the teacher's week when enabled, which permits one day at limit plus one period but leaves all other overage compulsory or scored normally. The flag is imported from and exported to FET XML, preserved by constraints CSV and project backup, and used in incremental solver scoring, complete-schedule validation, imported-placement validation, backup restore, and manual moves. The Constraints editor displays a bilingual checkbox for the flag and clears generated placements when it changes. Student-set span rules keep the flag false.
 
 ## Legacy student-set reference adapter (0.74)
 

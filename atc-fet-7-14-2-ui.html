@@ -3674,6 +3674,7 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
             <h2>Edit constraint</h2>
             <div><b>${esc(r[0])}</b></div>
             <div style="color:var(--mut);font-size:12.5px">${esc(r[1])}${r[4]?.hStart!==undefined?` · ${esc(L.hours[r[4].hStart]||'')}–${esc(L.hours[r[4].hEnd]||'')}`:''}</div>
+            ${S.cat==='Teachers max span'&&rs.length?`<label style="display:flex;align-items:center;gap:9px;margin:12px 0"><input id="spanException" type="checkbox" ${r[4]?.allowOneDayExceptionPlusOne===true?'checked':''}>${S.lang?'Ruhusu siku moja iwe na kipindi 1 zaidi':'Allow one day to exceed span by 1 period'}</label>`:''}
             <label for="w">Weight: <b id="wv">${r[2]}% ${weightLabel(r[2])}</b></label>
             <input id="w" type="range" min="${fixedWeight ? 100 : 0}" max="100" step="0.1" value="${fixedWeight ? 100 : r[2]}" class="${fixedWeight || r[2] === 100 ? 'cmp' : ''}" ${fixedWeight ? 'disabled' : ''}>
             ${fixedWeight ? '<p style="margin:0;color:var(--mut);font-size:12px">FET requires availability and maximum gaps constraints to be compulsory at 100%.</p>' : ''}
@@ -4197,6 +4198,14 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
       const t = e.target;
       if (t.id === 'tf') { S.tf = t.value; draw(); }
       if (t.id === 'ent') { S.ent = t.value; S.ls = null; draw(); }
+      if (t.id === 'spanException') {
+        const rule=C['Teachers max span'][S.crow];
+        if(!rule)return;
+        rule[4]={...(rule[4]&&typeof rule[4]==='object'&&!Array.isArray(rule[4])?rule[4]:{}),allowOneDayExceptionPlusOne:t.checked};
+        LS=[];S.ls=null;S.conf=0;S.done.gen=0;
+        note('Updated teacher span exception',`${rule[0]} — ${t.checked?'one day may exceed by one period':'no exception'}`);
+        saveProject();draw();toast(S.lang?'Isipokuwa cha span kimehifadhiwa':'Teacher span exception saved');
+      }
       if (t.id === 'csvFile' && t.files && t.files[0]) {
         importSelectedFile(t.files[0], t.dataset.module);
         t.value = '';

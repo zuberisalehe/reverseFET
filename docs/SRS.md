@@ -7,7 +7,7 @@
 
 ## FET teacher daily-span exception addendum (0.75)
 
-The application shall import, solve, validate, back up, and export the FET teacher maximum-span-per-day `Allow_One_Day_Exception_Plus_One` option. It shall allow one teacher day to exceed the configured span by one period and reject additional overages. The constraints CSV template shall preserve the option. Existing teacher span rules default to false, and the option is not accepted for student-set span rules.
+The application shall import, solve, validate, back up, and export the FET teacher maximum-span-per-day `Allow_One_Day_Exception_Plus_One` option. It shall allow one teacher day to exceed the configured span by one period and reject additional overages. Users shall edit the flag in the Constraints module or through its CSV template. Existing teacher span rules default to false, and the option is not accepted for student-set span rules.
 
 ## Legacy student-set backup compatibility addendum (0.74)
 
