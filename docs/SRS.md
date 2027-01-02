@@ -1,13 +1,17 @@
 # Software Requirements Specification (SRS)
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Document version:** 0.77
+**Document version:** 0.78
 **Status:** Current implementation baseline  
 **Last updated:** 2027-01-03
 
+## FET 7.14 patch-version imports and fixture checks (0.78)
+
+The importer shall accept FET 7.14.x project files while continuing to generate FET 7.14.2 output. The source version shall be recorded in the import history. A fixture validation tool shall report project structure, activity/resource references, active constraint-type coverage, and multi-resource activity counts without claiming browser solver execution.
+
 ## Multi-resource activity support and verification boundary (0.77)
 
-FET activities may contain multiple teacher references and/or multiple student-set references. The application now stores and edits multiple references, accepts pipe-separated CSV values, reads repeated FET resource nodes, writes repeated FET resource nodes, and applies set-aware overlap checks in shared clash paths. A read-only inspection of `full-university-ingestion.fet` found six affected activities. JavaScript syntax and focused resource helper checks passed; importing and solving that sample in Chrome and saving/reopening it in native FET remain acceptance requirements. The planning estimate is 92% until those checks and broader FET constraint coverage are complete.
+FET activities may contain multiple teacher references and/or multiple student-set references. The application now stores and edits multiple references, accepts pipe-separated CSV values, reads repeated FET resource nodes, writes repeated FET resource nodes, and applies set-aware overlap checks in shared clash paths. The university fixture is FET 7.14.0; static fixture validation found 28 activities, six multi-resource activities, and 38 active constraints across 24 constraint types that appear in the app support list. Browser import/solve/export and a native FET 7.14.2 round-trip for this fixture remain acceptance requirements. The planning estimate is 92% until those checks and broader FET constraint coverage are complete.
 
 ## FET teacher daily-span exception addendum (0.75)
 

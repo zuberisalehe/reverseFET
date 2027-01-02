@@ -2589,7 +2589,8 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
       const doc = new DOMParser().parseFromString(source, 'application/xml');
       if (doc.querySelector('parsererror')) throw new Error('This .fet file is not well-formed XML');
       const root = doc.documentElement;
-      if (!root || root.tagName !== 'fet' || root.getAttribute('version') !== '7.14.2') throw new Error('Choose a FET 7.14.2 .fet project file');
+      const sourceFetVersion = root?.getAttribute('version') || '';
+      if (!root || root.tagName !== 'fet' || !/^7\.14\.\d+$/.test(sourceFetVersion)) throw new Error('Choose a FET 7.14.x .fet project file');
       const textAt = (node, selector, fallback = '') => node.querySelector(selector)?.textContent?.trim() ?? fallback;
       const textOneOf = (node, ...selectors) => {
         for (const selector of selectors) {
@@ -3047,7 +3048,7 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
       acts = activities; LS = scheduled; S.sel = null; S.ls = null; S.conf = 0; S.p = 0; S.placed = LS.length;
       for (const category of Object.keys(C)) C[category] = constraints[category] || [];
       S.done = {inst:1,subj:1,teach:1,stud:1,room:1,tags:1,act:1,cons:1,gen:scheduled.length === activities.filter(item => item.on).length ? 1 : 0,tt:scheduled.length ? 1 : 0};
-      note('Imported FET 7.14.2 project', `${activities.length} activities; ${scheduled.length} locked placements`);
+      note(`Imported FET ${sourceFetVersion} project`, `${activities.length} activities; ${scheduled.length} locked placements`);
       return `Imported ${activities.length} activities and ${scheduled.length} locked placements from FET`;
     }
 

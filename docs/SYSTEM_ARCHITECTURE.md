@@ -1,8 +1,12 @@
 # System Architecture
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Architecture document version:** 0.77
+**Architecture document version:** 0.78
 **Last updated:** 2027-01-03
+
+## FET 7.14 patch-version import boundary (0.78)
+
+The FET adapter accepts `7.14.x` project roots and records the actual source version, while export remains fixed to 7.14.2. A PowerShell fixture validator independently checks the XML structure and names referenced by activities, active constraints, and time slots against the app's static constraint-type allowlist. Passing this check only establishes fixture shape and type-name coverage; browser import, solving, output round-trip, and native FET acceptance require separate evidence.
 
 ## Multi-resource activity model (0.77)
 
@@ -10,12 +14,13 @@ The activity model preserves scalar compatibility by storing multi-resource name
 
 ```mermaid
 flowchart LR
-  FET[Repeated Teacher / Students XML nodes] --> Importer
+  FET[7.14.x XML with repeated Teacher / Students nodes] --> Importer
   Importer -->|joins repeated names| Values[Activity teacher/student reference values]
   Values --> Helpers[Reference parsing and set-aware overlap]
   Helpers --> Solver[Clash checks and modeled constraints]
   Helpers --> Output[Grid, CSV, backup, and repeated FET XML nodes]
-  Output -. requires full round-trip validation .-> Native[Native FET 7.14.2]
+  Output -->|always emits 7.14.2| XML[.fet export]
+  Output -. full fixture round-trip still required .-> Native[Native FET 7.14.2]
 ```
 
 ## Database state and initial project persistence (0.57)
@@ -200,7 +205,7 @@ flowchart TB
 | Domain services | Resource references, student ancestry/overlap, clash checks, teacher/student/room availability, break slots, same-start and complete-overlap activity groups, subject/tag room preference sets and teacher/student home rooms, gap/day limits, preferred time-slot lists, occupied-slot group limits, daily maximum-hours, teacher/student maximum-days, minimum-hours, and exact activity time/room preferences. | Helpers including `studentSetsOverlap`, `clash`, `overlapsBreak`, `sameStartGroupsFor`, `activitiesCompleteOverlapViolations`, `preferredRoomRulesFor`, `preferredSlotRuleAllows`, `activitiesMaxOccupiedSlotsExcess`, `activitiesMinOccupiedSlotsDeficit`, `dailyHoursFor`, `maxDaysExcess`, and rule scoring. |
 | Timetable engine | Candidate generation, ranking, chunked search, recovery, partial-result diagnostics, bounded single-activity local polish, and modeled soft-rule review. | Solver functions and scheduler callbacks. Every polish move passes complete hard-rule validation. The review score is not native FET cost or a globally optimized objective. |
 | CSV adapter | Download module data/templates and parse/validate module imports. | `moduleCSV`, `parseCSV`, `importModuleCSV`. |
-| FET adapter | Read supported FET 7.14.2 projects and generate FET project XML, including expansion of global room/building-change and time rules to the imported roster. | `importFetProject`, `buildFetXML`. |
+| FET adapter | Read supported FET 7.14.x projects and generate FET 7.14.2 project XML, including expansion of global room/building-change and time rules to the imported roster. | `importFetProject`, `buildFetXML`. |
 | Timetable/backup adapters | Export a FET-style per-student-set HTML grid, flat CSV, self-contained grid XHTML/XML, and project backup; validate backup restore. | `timetableHTML`, `timetableCSV`, `timetableXML`, `downloadTimetable`. |
 | Browser platform adapter | File selection, file download, optional browser persistence, printing. | File input, Blob/object URL, localStorage, print APIs. |
 | Python HTTP service | Serves the HTML, provides health and project endpoints, validates the backup envelope and enforces payload size. | `backend/app.py`. |
