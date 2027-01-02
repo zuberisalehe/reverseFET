@@ -1,7 +1,7 @@
 # Software Design Description (SDD)
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Document version:** 0.67
+**Document version:** 0.68
 **Last updated:** 2027-01-02
 
 ## Database status and empty-project bootstrap (0.57)
@@ -74,6 +74,10 @@ Building-change rules may carry `{hStart, hEnd, xmlType}`. `buildingChangesExces
 ## Minimum gaps between building changes (0.67)
 
 `minBuildingGapsExcess` sorts each target's same-day activities and, for each adjacent pair in different buildings, adds the deficit between required gaps and actual free periods. Incremental solver scoring uses the change in this deficit; a 100% rule blocks the candidate. Full schedule validation, FET import with locked placements, backup validation, and manual grid moves use the same evaluator. Global teacher/student XML forms expand to the current teacher or student leaf-set roster. Export canonicalizes them to teacher or student-set rules.
+
+## Preferred starting-time list XML type (0.68)
+
+Activity-specific alternative slot lists store an optional `xmlType` for the FET list form. Both `ConstraintActivityPreferredStartingTimes` (legacy) and `ConstraintActivityPreferredTimeSlots` are validated against the activity duration, solved with the same slot-membership evaluator, and emitted with their matching count and child element names. The legacy form uses `Preferred_Starting_Day` and `Preferred_Starting_Hour`; the newer form uses `Day` and `Hour`. CSV stores the optional type in `xml_type`; backup validation accepts only these two tags.
 
 ## Cloud persistence addendum (0.51)
 
@@ -324,5 +328,6 @@ When editing the app, inspect and update all relevant areas:
 | 0.65 | 2026-12-31 | Documented exact FET consecutive-pair XML type preservation and inactive grouped-rule checking. |
 | 0.66 | 2026-12-31 | Documented interval-scoped maximum building-change rules and their FET adapters. |
 | 0.67 | 2027-01-02 | Documented minimum free periods required between building transitions. |
+| 0.68 | 2027-01-02 | Documented preservation of both FET activity-specific preferred-time list XML forms. |
 
 Related documents: [SRS](SRS.md), [System Architecture](SYSTEM_ARCHITECTURE.md), [FET Parity Tracker](FET_PARITY_TRACKER.md), [Documentation Change Log](DOCUMENTATION_CHANGELOG.md).

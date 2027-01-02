@@ -1,7 +1,7 @@
 # Software Requirements Specification (SRS)
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Document version:** 0.67
+**Document version:** 0.68
 **Status:** Current implementation baseline  
 **Last updated:** 2027-01-02
 
@@ -44,6 +44,10 @@ Teacher and student-set maximum building-change constraints can be scoped to a d
 ## Minimum gaps between building changes (0.67)
 
 Teacher and student-set rules can require a minimum number of free periods between two consecutive same-day activities assigned to different buildings. Global FET forms expand to teachers or leaf student sets. The solver applies weighted penalties and compulsory blocking; backup, imported timetable, and manual grid-move checks use the same transition evaluator. CSV and `.fet` export preserve the minimum and target.
+
+## Legacy activity starting-time lists (0.68)
+
+Activity preferred-time slot lists retain whether FET supplied `ConstraintActivityPreferredStartingTimes` or `ConstraintActivityPreferredTimeSlots`. The selected type survives FET XML export, constraints CSV, and validated project backups; both forms use the same solver preference behavior.
 
 ## Cloud persistence addendum (0.51)
 
@@ -276,5 +280,6 @@ The app does not currently support every FET activity, time, space, or student c
 | 0.65 | 2026-12-31 | Preserved FET `ConstraintTwoActivitiesConsecutive` as a distinct XML type through CSV and FET import/export, and ignored inactive grouped rules during locked-placement validation. |
 | 0.66 | 2026-12-31 | Added per-day hour-interval maximum building changes for teachers and student sets across FET XML, CSV, backup, solver, and timetable checks. |
 | 0.67 | 2027-01-02 | Added minimum gaps between building changes for teachers and student sets through solver and FET/CSV adapters. |
+| 0.68 | 2027-01-02 | Preserved the legacy FET activity preferred starting-times list type through CSV, backup, and XML export. |
 
 Related documents: [Software Design Description](SDD.md), [System Architecture](SYSTEM_ARCHITECTURE.md), [FET Parity Tracker](FET_PARITY_TRACKER.md), [Documentation Change Log](DOCUMENTATION_CHANGELOG.md).

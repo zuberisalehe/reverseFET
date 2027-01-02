@@ -1,5 +1,11 @@
 # Documentation Change Log and Update Policy
 
+## 2027-01-02 — Preserve activity preferred-time list format
+
+- Preserve `ConstraintActivityPreferredStartingTimes` separately from `ConstraintActivityPreferredTimeSlots` when importing and exporting `.fet` files.
+- Carry the selected tag through constraints CSV and validated project backups while using the same solver slot rules.
+- Updated the SRS, SDD, architecture, and parity estimate from 74% to 75%.
+
 ## 2027-01-02 — Add minimum gaps between building changes
 
 - Add teacher and student-set rules with global FET import expansion and per-resource FET export.

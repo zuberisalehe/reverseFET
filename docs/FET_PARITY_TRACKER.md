@@ -1,7 +1,7 @@
 # FET 7.14.2 Parity Tracker
 
 **Snapshot date:** 2027-01-02
-**Current estimated parity:** **74%**
+**Current estimated parity:** **75%**
 **Previous estimate:** 99% (prior estimate overstated full FET compatibility)
 
 **Solver improvement note:** Complete schedules now receive a bounded local-polish pass over unlocked activities. It preserves the app's modeled hard rules and keeps only moves that lower ATC's modeled soft-penalty estimate. This does not change the 71% planning estimate: it neither expands FET constraint coverage nor demonstrates equivalent optimization quality.
@@ -20,6 +20,8 @@
 
 **Minimum-building-gap note:** Teacher/student-set minimum gap rules now count the free periods between consecutive same-day activities when they change buildings. Global XML variants expand to each teacher or leaf student set, and solver, backup, move, CSV, and XML paths share the rule. The total estimate is now 74%; real-day building constraints and native FET round-trip validation remain open.
 
+**Preferred-time list note:** Activity-specific FET alternative starting-time lists now preserve their legacy or newer XML tag through import/export and constraints CSV. Both tags use the same slot validation and solver logic; the total estimate is now 75%.
+
 ## How the percentage is estimated
 
 The percentage is a planning estimate, not a compatibility certificate. It is a weighted score over user-visible areas needed to replace FET for common timetable work. Each area is rated against FET 7.14.2, then multiplied by its weight. The estimate must be revised when a capability is implemented and verified, or when a gap is discovered.
@@ -28,10 +30,10 @@ The percentage is a planning estimate, not a compatibility certificate. It is a 
 |---|---:|---:|---:|---|
 | Input model and data-entry modules | 20% | 79% | 15.8 | Common institution, resource, nested student-set, activity, and many constraint inputs are implemented, now including selected-activity minimum-days, interval maximum building changes, and minimum building gaps. FET has additional activity shapes and constraint scopes that the app does not represent. |
 | Solver and constraint behavior | 30% | 65% | 19.5 | The browser solver models selected-activity minimum-days spacing, daily interval maximum building changes, and minimum gaps between building changes alongside its existing subset. It does not implement the full set of FET constraints or establish equivalent solve quality and performance on large projects. |
-| FET 7.14.2 project interchange | 25% | 74% | 18.5 | Selected-activity minimum-days and building-change rules retain their activity IDs, bounds, and minimums in FET import/export. Small-project native round-trip evidence does not yet cover all supported constraints; browser reimport of a native-saved project containing newer building rules remains unverified. |
+| FET 7.14.2 project interchange | 25% | 78% | 19.5 | Selected-activity minimum-days and building-change rules retain their activity IDs, bounds, and minimums; both activity-specific preferred-time list tags now survive import/export. Small-project native round-trip evidence does not yet cover all supported constraints; browser reimport of a native-saved project containing newer building rules remains unverified. |
 | Manual timetable review and outputs | 15% | 85% | 12.75 | Grid review, move/lock, CSV, `.fet`, and printable timetable outputs are implemented. Compatibility and behavior across broader FET data remain to be exercised. |
 | Backend and operational readiness | 10% | 75% | 7.5 | Neon health/login and Git connection are verified, and local H2 persistence has browser evidence. A real cloud project save/restore round-trip and broader operational checks remain open. |
-| **Total** | **100%** |  | **74.05% → 74%** | Planning estimate rounded to the nearest whole percent. It is not a compatibility certificate or a solver benchmark. |
+| **Total** | **100%** |  | **75.05% → 75%** | Planning estimate rounded to the nearest whole percent. It is not a compatibility certificate or a solver benchmark. |
 
 ## Constraint support snapshot
 
@@ -49,8 +51,8 @@ The app currently models the following FET constraint families, with the stated 
 - Teacher and student-set maximum hours continuously, with hierarchy-aware student scope.
 - Teacher minimum hours per day, including the `Allow_Empty_Days` option.
 - Minimum days between activities, subject-scoped or selected-activity-ID-scoped, including `Consecutive_If_Same_Day` for selected groups.
-- Activity preferred starting time as an exact non-permanent preference and permanently locked placement; alternative slot groups are not yet represented.
-- Activity preferred starting-time slot sets, including the legacy FET list form on import.
+- Activity preferred starting time as an exact non-permanent preference and permanently locked placement.
+- Activity preferred starting-time slot sets, preserving legacy and current FET XML list forms.
 - Grouped preferred time slots filtered by teacher, student set, subject, activity tag, and optional duration.
 - Activities end students day, with teacher/student-set/subject/activity-tag filters.
 - Activities begin/end students day and begin/end teachers day, with matching FET filters and individual-activity variants.
@@ -76,7 +78,7 @@ The app currently models the following FET constraint families, with the stated 
 - Room capacities are imported/exported through FET room records and enforced by solver candidate generation.
 - Activity groups can cap the number of distinct rooms their members occupy.
 
-Important active FET constraint types still outside the app model include real-day building-change variants, minimum gaps between building changes, and many other FET constraints.
+Important active FET constraint types still outside the app model include real-day building-change variants and many other FET constraints.
 
 The downloaded university FET sample still cannot be imported as a whole because it contains active constraints outside this supported set. The importer rejects unsupported active constraints rather than silently discarding them. Native FET 7.14.2 was launched and used to create/save an Official-mode baseline at [native-fet-sample.fet](../native-fet-sample.fet); its version, root, calendar, resources, and compulsory time/space structure were inspected. This confirms the local FET installation and baseline file schema, but it does not yet verify an ATC-exported project opening and saving in FET.
 
@@ -84,7 +86,7 @@ The downloaded university FET sample still cannot be imported as a whole because
 
 | Priority | Work item | Completion evidence |
 |---:|---|---|
-| 1 | Expand activity-group and building-change scope to global, real-day, and interval variants. | Supported rules solve and round-trip; unsupported rules remain explicitly rejected. |
+| 1 | Add FET real-day building-change variants after defining a reliable morning/afternoon day-pair model. | Real-day rule semantics match FET and survive native round-trip checks. |
 | 2 | Complete `.fet` round-trip in native FET 7.14.2 on the target PC. | Save the opened ATC-named project in FET, reimport that saved file into ATC, and compare resources, constraints, activities, and placements. |
 | 3 | Verify Python/H2 runtime and persistence on the target PC. | Start backend, verify health/read/write/restart using a real project. |
 | 4 | Complete student activity grouping and remaining common constraint types. | Groups and rules retain scope through CSV, backup, solve, and FET interchange. |
@@ -96,6 +98,7 @@ The downloaded university FET sample still cannot be imported as a whole because
 | 2026-12-31 | Preserved the `ConstraintTwoActivitiesConsecutive` XML type through `.fet` and constraints CSV, and fixed inactive grouped-rule validation. | 72% |
 | 2026-12-31 | Added teacher/student-set maximum building changes per daily hour interval across solver and FET/CSV adapters. | 73% |
 | 2027-01-02 | Added teacher/student-set minimum gaps between building changes with solver, backup, move, CSV, and FET XML support. | 74% |
+| 2027-01-02 | Preserved the legacy activity preferred starting-times list type through FET XML and constraints CSV. | 75% |
 
 | Date | Change | Parity estimate |
 |---|---|---:|
