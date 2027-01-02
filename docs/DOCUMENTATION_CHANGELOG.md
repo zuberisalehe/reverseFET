@@ -12,6 +12,12 @@
 - Preserve the FET XML type and real-day scope through file import/export, constraints CSV, project backups, and solver/manual checks.
 - Update requirements and architecture documents; weighted planning estimate rounds to 90%, with native FET round-trip still outstanding.
 
+## 2027-01-03 — Add activity-tag daily hour limits
+
+- Add teacher and student-set daily hour limits scoped to activities carrying a selected activity tag.
+- Expand global FET teacher/student forms to resource-specific rules and preserve the tag through CSV, backups, solver, manual checks, and FET XML.
+- Update requirements and architecture documents; weighted planning estimate moves to 92% pending native FET round-trip verification.
+
 ## 2027-01-03 — Extend real-day workload limits
 
 - Add Mornings-Afternoons teacher/student-set maximum hours and maximum gaps per real day.

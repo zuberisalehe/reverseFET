@@ -1,7 +1,7 @@
 # FET 7.14.2 Parity Tracker
 
 **Snapshot date:** 2027-01-03
-**Current estimated parity:** **90%**
+**Current estimated parity:** **92%**
 **Previous estimate:** 76% (99% was an earlier overestimate of full FET compatibility)
 
 **Solver improvement note:** Complete schedules now receive a bounded local-polish pass over unlocked activities. It preserves the app's modeled hard rules and keeps only moves that lower ATC's modeled soft-penalty estimate. This does not change the 71% planning estimate: it neither expands FET constraint coverage nor demonstrates equivalent optimization quality.
@@ -32,18 +32,20 @@
 
 **Real-day continuous-hours note:** FET's student-set maximum continuous-hours real-day constraint now imports and exports in Mornings-Afternoons mode and retains its XML type in CSV and project backups. The existing consecutive-run evaluator applies the same maximum independently to each half-day, as real-day grouping does not bridge the morning/afternoon break. The weighted planning estimate is 90%; native FET round-trip for the newly supported tags remains to be verified.
 
+**Activity-tag workload note:** Teacher and student-set maximum daily hours can now be scoped to an activity tag, including global FET teacher/student forms expanded to individual resources. The same rule scope reaches CSV, `.fet` import/export, solver placement, schedule/locked-placement validation, manual moves, and backup restore. The weighted planning estimate is 92%; native FET round-trip for these tag-specific forms remains outstanding.
+
 ## How the percentage is estimated
 
 The percentage is a planning estimate, not a compatibility certificate. It is a weighted score over user-visible areas needed to replace FET for common timetable work. Each area is rated against FET 7.14.2, then multiplied by its weight. The estimate must be revised when a capability is implemented and verified, or when a gap is discovered.
 
 | Area | Weight | Current completion estimate | Weighted points | Evidence / limit |
 |---|---:|---:|---:|---|
-| Input model and data-entry modules | 20% | 92% | 18.4 | Common institution, resource, nested student-set, activity, and many constraint inputs are implemented, including paired real-day workload, continuous-hours and interval-scoped building changes. FET has additional activity shapes and constraint scopes that the app does not represent. |
-| Solver and constraint behavior | 30% | 86% | 25.8 | The browser solver models paired real-day maximum span, hours, gaps, continuous-hours, room/building changes, and interval-scoped building changes alongside its existing subset. It does not implement the full set of FET constraints or establish equivalent solve quality and performance on large projects. |
-| FET 7.14.2 project interchange | 25% | 98% | 24.5 | Real-day span, hours, gaps, continuous-hours, and room/building rules retain their scope and FET XML forms, including real-day building-change intervals. Native FET save/reimport for these newer rules and broader constraint round-trip evidence remain outstanding. |
-| Manual timetable review and outputs | 15% | 85% | 12.75 | Grid review, move/lock, CSV, `.fet`, and printable timetable outputs are implemented. Compatibility and behavior across broader FET data remain to be exercised. |
+| Input model and data-entry modules | 20% | 94% | 18.8 | Common institution, resource, nested student-set, activity, and many constraint inputs are implemented, including paired real-day workload, interval-scoped building changes, and teacher/student activity-tag daily hours. FET has additional activity shapes and constraint scopes that the app does not represent. |
+| Solver and constraint behavior | 30% | 90% | 27.0 | The browser solver models paired real-day maximum span, hours, gaps, continuous-hours, room/building changes, interval-scoped building changes, and activity-tag hour caps alongside its existing subset. It does not implement the full set of FET constraints or establish equivalent solve quality and performance on large projects. |
+| FET 7.14.2 project interchange | 25% | 99% | 24.75 | Real-day and activity-tag hours, gaps, span, and room/building rules retain their scope and FET XML forms. Native FET save/reimport for the newest rule forms and broader constraint round-trip evidence remain outstanding. |
+| Manual timetable review and outputs | 15% | 87% | 13.05 | Grid review, move/lock, CSV, `.fet`, and printable timetable outputs are implemented. Manual moves now also enforce tag-specific daily-hour limits; compatibility and behavior across broader FET data remain to be exercised. |
 | Backend and operational readiness | 10% | 85% | 8.5 | Neon health/login, repaired cloud restore, automatic save confirmation, Git connection, and local H2 persistence have browser evidence. Broader persistence and operational checks remain open. |
-| **Total** | **100%** |  | **89.95% → 90%** | Planning estimate rounded to the nearest whole percent. It is not a compatibility certificate or a solver benchmark. |
+| **Total** | **100%** |  | **92.10% → 92%** | Planning estimate rounded to the nearest whole percent. It is not a compatibility certificate or a solver benchmark. |
 
 ## Constraint support snapshot
 
@@ -58,6 +60,7 @@ The app currently models the following FET constraint families, with the stated 
 - Teacher and student-set maximum gaps per paired real day in Mornings-Afternoons mode, with the teacher one-day-plus-one exception.
 - Teacher and student-set maximum hours per day.
 - Teacher and student-set maximum hours per paired real day in Mornings-Afternoons mode.
+- Teacher and student-set maximum hours per day for activities carrying a selected activity tag, including global teacher/student XML variants expanded to per-resource rules.
 - Student-set maximum consecutive hours, including FET's paired real-day `ConstraintStudentsSetMaxHoursContinuouslyRealDays` form in Mornings-Afternoons mode. Each half-day's consecutive run is evaluated separately; the midday break is not treated as continuous teaching time.
 - Teacher maximum days per week.
 - Student-set maximum days per week.
@@ -93,7 +96,7 @@ The app currently models the following FET constraint families, with the stated 
 - Room capacities are imported/exported through FET room records and enforced by solver candidate generation.
 - Activity groups can cap the number of distinct rooms their members occupy.
 
-Important active FET constraint types still outside the app model include real-day building-change variants with interval filters and many other FET constraints.
+Important active FET constraint types still outside the app model include many activity shapes and time/space constraint families.
 
 The downloaded university FET sample still cannot be imported as a whole because it contains active constraints outside this supported set. The importer rejects unsupported active constraints rather than silently discarding them. Native FET 7.14.2 was launched and used to create/save an Official-mode baseline at [native-fet-sample.fet](../native-fet-sample.fet); its version, root, calendar, resources, and compulsory time/space structure were inspected. This confirms the local FET installation and baseline file schema, but it does not yet verify an ATC-exported project opening and saving in FET.
 
@@ -119,6 +122,7 @@ The downloaded university FET sample still cannot be imported as a whole because
 | 2027-01-03 | Added paired real-day maximum hours and maximum gaps for teachers/student sets, including the teacher one-day-plus-one exception. Updated weighted planning estimate to 85%; native round-trip for the new real-day forms remains outstanding. | 85% |
 | 2027-01-03 | Added paired real-day interval-scoped maximum building changes through solver, CSV, backups, manual moves, and FET XML, including global-scope expansion and interval-specific limit validation. Updated weighted planning estimate to 88%; native FET round-trip for these tags remains outstanding. | 88% |
 | 2027-01-03 | Added student-set maximum continuous hours per paired real day with FET XML type preservation, CSV, backup validation, and the existing solver/manual consecutive-run checks. Weighted planning estimate is 89.95%, rounded to 90%; native FET round-trip remains outstanding. | 90% |
+| 2027-01-03 | Added teacher and student-set daily maximum hours scoped by activity tag, including FET global scopes and solver, manual, backup, CSV, and XML handling. Weighted estimate is 92.10%, rounded to 92%; native FET round-trip remains outstanding. | 92% |
 
 | Date | Change | Parity estimate |
 |---|---|---:|

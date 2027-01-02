@@ -49,7 +49,7 @@ Minimum-days-between-activities constraints can target an explicit group of acti
 
 ## Building-change interval addendum (0.66)
 
-Teacher and student-set maximum building-change constraints can be scoped to a daily hour interval. FET import expands global teacher/student forms to individual resources; interval bounds and the specific FET XML type survive CSV, backups, and XML export. The solver, locked timetable validation, and manual moves count room-building transitions among activities in the selected interval. Real-day intervals spanning FET morning/afternoon pseudo-days remain unsupported because the project calendar has no half-day pairing model.
+Teacher and student-set maximum building-change constraints can be scoped to a daily hour interval or to that interval across paired real days in Mornings-Afternoons mode. FET import expands global teacher/student forms to individual resources; interval bounds and the specific FET XML type survive CSV, backups, and XML export. The solver, locked timetable validation, and manual moves count room-building transitions among activities in the selected interval.
 
 ## Minimum gaps between building changes (0.67)
 
@@ -167,6 +167,7 @@ Status values: **Implemented** means present in the current HTML; **Partial** me
 | FR-49 | In FET Mornings-Afternoons mode, users shall be able to limit teacher/student-set maximum hours and maximum gaps per real day. The teacher maximum-gap one-day-plus-one exception shall remain editable and portable. | Implemented in solver, final/locked validation, manual moves, CSV, backups, and FET XML; native FET round-trip remains to be verified. |
 | FR-50 | In FET Mornings-Afternoons mode, users shall be able to limit teacher/student-set building changes within a selected hour interval across each paired real day. The rule shall apply the same hour interval to both half-days, retain chronological transitions, and survive solving, manual moves, CSV, project backup, and FET XML interchange. | Implemented, including global FET scopes and interval-specific maximum validation; native FET save/reimport remains to be verified. |
 | FR-51 | In FET Mornings-Afternoons mode, users shall be able to limit consecutive hours for a student set on each real day. The app shall retain the FET XML type through import/export, CSV, project backup, solver checks, and manual timetable moves. | Implemented for paired half-days; the lunch break separates consecutive runs. Native FET save/reimport remains to be verified. |
+| FR-52 | Users shall be able to limit daily hours for teachers or student sets for activities carrying a selected activity tag. Global teacher/student forms shall expand to individual resources; the selected tag and scope shall persist through FET XML, CSV, backup, solving, validation, and manual timetable moves. | Implemented for teacher and student-set FET forms. Native FET save/reimport remains to be verified. |
 | FR-28 | Users shall be able to limit the number of distinct rooms used by a selected activity group. | Implemented in solver, manual checks, CSV, backup, and FET XML paths. |
 | FR-21 | The solver and FET adapters shall support teacher minimum hours per day with FET's Allow_Empty_Days setting, including CSV import/export. | Implemented for supported activity durations; native FET round-trip still needs validation. |
 | FR-22 | The solver and FET adapters shall support exact activity preferred starting times, including soft preferences and hard 100% preferences, in CSV and `.fet` XML. | Implemented; multiple alternative slots per activity are not yet represented. Native FET round-trip still needs validation. |
@@ -304,5 +305,6 @@ The app does not currently support every FET activity, time, space, or student c
 | 0.71 | 2027-01-03 | Added paired real-day maximum hours and gaps, including the teacher gap exception, across solver and file adapters; planning estimate is 85%. |
 | 0.72 | 2027-01-03 | Added real-day interval-scoped teacher/student-set building-change rules across solver, validation, manual moves, CSV, backup, and FET XML; planning estimate is 88%. |
 | 0.73 | 2027-01-03 | Added student-set real-day maximum consecutive hours through FET XML, CSV, backup, and solver/manual checks; planning estimate is 90%. |
+| 0.74 | 2027-01-03 | Added teacher and student-set daily maximum hours by activity tag across FET XML, CSV, backup, solver, and manual validation; planning estimate is 92%. |
 
 Related documents: [Software Design Description](SDD.md), [System Architecture](SYSTEM_ARCHITECTURE.md), [FET Parity Tracker](FET_PARITY_TRACKER.md), [Documentation Change Log](DOCUMENTATION_CHANGELOG.md).
