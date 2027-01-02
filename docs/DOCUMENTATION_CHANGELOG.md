@@ -1,5 +1,11 @@
 # Documentation Change Log and Update Policy
 
+## 2027-01-02 — Normalize legacy activity data on project restore
+
+- Migrate old activity field aliases, duration/ID strings, active booleans/text, whitespace, and unique case-insensitive resource matches before validation.
+- Default a missing activity tag to `General`; keep unmatched resources rejected with field-specific feedback.
+- Queue a backend save when cloud restore canonicalizes activity records; updated SRS, SDD, and system architecture. Kept parity at 75% pending confirmation against the affected cloud snapshot.
+
 ## 2027-01-02 — Preserve activity preferred-time list format
 
 - Preserve `ConstraintActivityPreferredStartingTimes` separately from `ConstraintActivityPreferredTimeSlots` when importing and exporting `.fet` files.

@@ -22,6 +22,8 @@
 
 **Preferred-time list note:** Activity-specific FET alternative starting-time lists now preserve their legacy or newer XML tag through import/export and constraints CSV. Both tags use the same slot validation and solver logic; the total estimate is now 75%.
 
+**Project restore note:** Older activity field names and common scalar formats now normalize before cloud/backup validation, and successful cloud migrations are queued for persistence. The estimate stays 75% until the specific reported cloud record is confirmed to restore cleanly.
+
 ## How the percentage is estimated
 
 The percentage is a planning estimate, not a compatibility certificate. It is a weighted score over user-visible areas needed to replace FET for common timetable work. Each area is rated against FET 7.14.2, then multiplied by its weight. The estimate must be revised when a capability is implemented and verified, or when a gap is discovered.

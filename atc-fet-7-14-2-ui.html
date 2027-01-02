@@ -3070,7 +3070,8 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
         if (!saved) throw new Error(`${backendSync.database || 'Database'} project load failed: ${loadError?.message || 'network request failed'}`);
         if (saved.ok) {
           const payload = await saved.text();
-          importProjectBackup(payload);
+          const restored = importProjectBackup(payload);
+          if (restored.includes('normalized legacy activity')) seedBrowserProject = true;
           setBackendState('loaded');
         } else if (saved.status === 404) {
           seedBrowserProject = true;
@@ -3191,12 +3192,38 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
         });
       }
       if (Object.keys(constraints).some(key => !allowed.includes(key))) throw new Error('The backup contains constraint categories this app cannot restore');
-      const ids = new Set();
+      const addGeneralTag=(activities.some(activity => ![activity.tg,activity.tag,activity.Activity_Tag,activity.activityTag,activity.activity_tag].some(value=>String(value??'').trim())) || activities.some(activity=>[activity.tg,activity.tag,activity.Activity_Tag,activity.activityTag,activity.activity_tag].some(value=>String(value??'').trim().normalize('NFKC').toLocaleLowerCase()==='general'))) && !nextResources.tags.some(tag=>tag.normalize('NFKC').toLocaleLowerCase()==='general');
+      if(addGeneralTag)nextResources.tags = uniqueNames([...nextResources.tags,'General'],'tags');
+      const ids = new Set(); let normalizedActivityCount = 0;
       const nextActivities = activities.map((activity, index) => {
-        const item = {...activity}, id = Number(item.id);
+        const item = {...activity};
+        const firstValue=(...values)=>values.find(value=>value!==undefined&&value!==null&&(typeof value!=='string'||value.trim()!==''));
+        const id = Number(firstValue(item.id,item.Id,item.ID));
         if (!Number.isInteger(id) || id < 1 || ids.has(id)) throw new Error(`Activity ${index + 1} has a duplicate or invalid ID`);
         ids.add(id);
-        if (!nextResources.teach.includes(item.te) || !nextResources.subj.includes(item.su) || !nextResources.tags.includes(item.tg) || !nextResources.stud.includes(item.st) || !Number.isInteger(item.du) || item.du < 1 || item.du > 6 || ![0,1].includes(item.on)) throw new Error(`Activity ${id} refers to invalid resources or duration`);
+        const ref=(value,roster)=>{const name=String(value??'').trim(),folded=name.normalize('NFKC').toLocaleLowerCase(),matches=roster.filter(entry=>entry.normalize('NFKC').toLocaleLowerCase()===folded);return matches.length===1?matches[0]:name;};
+        item.id=id;
+        item.te=ref(firstValue(item.te,item.teacher,item.Teacher,item.teacherName,item.teacher_name),nextResources.teach);
+        item.su=ref(firstValue(item.su,item.subject,item.Subject,item.subjectName,item.subject_name),nextResources.subj);
+        const rawTag=firstValue(item.tg,item.tag,item.Activity_Tag,item.activityTag,item.activity_tag);
+        item.tg=ref(String(rawTag??'').trim()||'General',nextResources.tags);
+        item.st=ref(firstValue(item.st,item.students,item.Students,item.studentsSet,item.students_name),nextResources.stud);
+        item.du=Number(firstValue(item.du,item.duration,item.Duration,item.duration_hours));
+        const rawActive=firstValue(item.on,item.active,item.Active);
+        if(rawActive===undefined)item.on=1;
+        else if(typeof rawActive==='boolean')item.on=rawActive?1:0;
+        else if(rawActive===0||rawActive===1)item.on=rawActive;
+        else if(typeof rawActive==='string'&&['0','1','true','false','yes','no','on','off','active','inactive'].includes(rawActive.trim().toLowerCase()))item.on=['1','true','yes','on','active'].includes(rawActive.trim().toLowerCase())?1:0;
+        else throw new Error(`Activity ${id} has an invalid active state`);
+        for(const alias of ['Id','ID','teacher','Teacher','teacherName','teacher_name','subject','Subject','subjectName','subject_name','tag','Activity_Tag','activityTag','activity_tag','students','Students','studentsSet','students_name','duration','Duration','duration_hours','active','Active'])delete item[alias];
+        const invalid=[];
+        if(!nextResources.teach.includes(item.te))invalid.push('teacher');
+        if(!nextResources.subj.includes(item.su))invalid.push('subject');
+        if(!nextResources.tags.includes(item.tg))invalid.push('activity tag');
+        if(!nextResources.stud.includes(item.st))invalid.push('student set');
+        if(!Number.isInteger(item.du)||item.du<1||item.du>6)invalid.push('duration');
+        if(invalid.length)throw new Error(`Activity ${id} has an invalid ${invalid.join(', ')} reference or value`);
+        if(JSON.stringify(item)!==JSON.stringify(activity))normalizedActivityCount++;
         return item;
       });
       const nextSchedule = timetable.map((lesson, index) => {
@@ -3304,7 +3331,8 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
       S.sel = null; S.ls = null; S.run = 0; S.conf = 0; S.p = 0; S.placed = LS.length;
       S.done = {inst:1,subj:1,teach:1,stud:1,room:1,tags:1,act:1,cons:1,gen:LS.length === acts.filter(item => item.on).length ? 1 : 0,tt:LS.length ? 1 : 0};
       note('Restored project backup', `${acts.length} activities; ${LS.length} timetable placements`);
-      return `Restored ${acts.length} activities and ${LS.length} timetable placements`;
+      const normalizedRecordCount=normalizedActivityCount+(addGeneralTag?1:0);
+      return `Restored ${acts.length} activities and ${LS.length} timetable placements${normalizedRecordCount?` (normalized legacy activity records: ${normalizedRecordCount})`:''}`;
     }
 
     /* =====================================================================

@@ -1,7 +1,7 @@
 # Software Requirements Specification (SRS)
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Document version:** 0.68
+**Document version:** 0.69
 **Status:** Current implementation baseline  
 **Last updated:** 2027-01-02
 
@@ -48,6 +48,10 @@ Teacher and student-set rules can require a minimum number of free periods betwe
 ## Legacy activity starting-time lists (0.68)
 
 Activity preferred-time slot lists retain whether FET supplied `ConstraintActivityPreferredStartingTimes` or `ConstraintActivityPreferredTimeSlots`. The selected type survives FET XML export, constraints CSV, and validated project backups; both forms use the same solver preference behavior.
+
+## Legacy activity backup migration (0.69)
+
+Project restore normalizes older activity field aliases, numeric-string durations/IDs, boolean or text active flags, and whitespace or unambiguous case differences in resource references before validation. A missing activity tag defaults to `General`, which is added to the activity-tag roster if needed. Unmatched teacher, subject, student-set, tag, or invalid duration fields still produce a specific validation error. A successful cloud migration is queued back to the database.
 
 ## Cloud persistence addendum (0.51)
 
@@ -281,5 +285,6 @@ The app does not currently support every FET activity, time, space, or student c
 | 0.66 | 2026-12-31 | Added per-day hour-interval maximum building changes for teachers and student sets across FET XML, CSV, backup, solver, and timetable checks. |
 | 0.67 | 2027-01-02 | Added minimum gaps between building changes for teachers and student sets through solver and FET/CSV adapters. |
 | 0.68 | 2027-01-02 | Preserved the legacy FET activity preferred starting-times list type through CSV, backup, and XML export. |
+| 0.69 | 2027-01-02 | Added compatible activity normalization for legacy cloud/project backups and queued successful cloud migrations for persistence. |
 
 Related documents: [Software Design Description](SDD.md), [System Architecture](SYSTEM_ARCHITECTURE.md), [FET Parity Tracker](FET_PARITY_TRACKER.md), [Documentation Change Log](DOCUMENTATION_CHANGELOG.md).

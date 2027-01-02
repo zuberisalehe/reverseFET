@@ -1,7 +1,7 @@
 # System Architecture
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Architecture document version:** 0.68
+**Architecture document version:** 0.69
 **Last updated:** 2027-01-02
 
 ## Database state and initial project persistence (0.57)
@@ -65,6 +65,10 @@ The rule evaluator groups each affected teacher or student set's classes by day,
 ## Activity preferred-time XML compatibility (0.68)
 
 Activity preferred-time slot sets retain a validated FET XML tag in their rule spec. Import accepts the legacy starting-times list and the preferred-time-slots form; export emits the matching count and slot element names. The same slot array feeds solver filtering, manual move checks, backup validation, and the `preferred_slots`/`xml_type` CSV columns.
+
+## Backup activity migration (0.69)
+
+The restore adapter now migrates legacy activity aliases and scalar types before checking resource membership. It trims and normalizes references, resolves a case-insensitive match only when unique, maps an absent tag to `General`, and canonicalizes duration, ID, and active state. Invalid unmatched resources remain rejected with field-specific feedback. A cloud restore that changed activity records sets the existing initial-seed/save flag so the canonical snapshot is written after backend sync becomes ready.
 
 ## Cloud persistence addendum (0.51)
 
@@ -341,5 +345,6 @@ Two student sets conflict when they are equal or one is an ancestor of the other
 | 0.66 | 2026-12-31 | Added interval-scoped building-change evaluation and FET XML/CSV adapters. |
 | 0.67 | 2027-01-02 | Added minimum gaps between building-change transitions to solver and interchange layers. |
 | 0.68 | 2027-01-02 | Preserved legacy FET activity preferred starting-time list tags across interchange. |
+| 0.69 | 2027-01-02 | Added migration of legacy activity fields during cloud and project backup restore. |
 
 Related documents: [SRS](SRS.md), [SDD](SDD.md), [FET Parity Tracker](FET_PARITY_TRACKER.md), [Documentation Change Log](DOCUMENTATION_CHANGELOG.md).

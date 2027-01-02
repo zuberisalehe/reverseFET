@@ -1,7 +1,7 @@
 # Software Design Description (SDD)
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Document version:** 0.68
+**Document version:** 0.69
 **Last updated:** 2027-01-02
 
 ## Database status and empty-project bootstrap (0.57)
@@ -78,6 +78,10 @@ Building-change rules may carry `{hStart, hEnd, xmlType}`. `buildingChangesExces
 ## Preferred starting-time list XML type (0.68)
 
 Activity-specific alternative slot lists store an optional `xmlType` for the FET list form. Both `ConstraintActivityPreferredStartingTimes` (legacy) and `ConstraintActivityPreferredTimeSlots` are validated against the activity duration, solved with the same slot-membership evaluator, and emitted with their matching count and child element names. The legacy form uses `Preferred_Starting_Day` and `Preferred_Starting_Hour`; the newer form uses `Day` and `Hour`. CSV stores the optional type in `xml_type`; backup validation accepts only these two tags.
+
+## Backup activity normalization (0.69)
+
+`importProjectBackup` canonicalizes activity IDs, resource references, duration, and active state before strict checks. It accepts internal and legacy teacher/subject/tag/student field names, number strings, boolean/text active flags, and trims references; a case-insensitive normalized match is used only when it uniquely identifies one resource. A blank tag maps to `General`. Unmatched references still fail with the exact invalid field names. When a cloud restore required canonicalization, initialization marks the project for a save after backend readiness so the repaired snapshot replaces the stale representation.
 
 ## Cloud persistence addendum (0.51)
 
@@ -329,5 +333,6 @@ When editing the app, inspect and update all relevant areas:
 | 0.66 | 2026-12-31 | Documented interval-scoped maximum building-change rules and their FET adapters. |
 | 0.67 | 2027-01-02 | Documented minimum free periods required between building transitions. |
 | 0.68 | 2027-01-02 | Documented preservation of both FET activity-specific preferred-time list XML forms. |
+| 0.69 | 2027-01-02 | Documented backward-compatible activity normalization during project restore and cloud save. |
 
 Related documents: [SRS](SRS.md), [System Architecture](SYSTEM_ARCHITECTURE.md), [FET Parity Tracker](FET_PARITY_TRACKER.md), [Documentation Change Log](DOCUMENTATION_CHANGELOG.md).
