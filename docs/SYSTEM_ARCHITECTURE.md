@@ -1,7 +1,7 @@
 # System Architecture
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Architecture document version:** 0.57
+**Architecture document version:** 0.58
 **Last updated:** 2026-12-31
 
 ## Database state and initial project persistence (0.57)
@@ -25,6 +25,10 @@ flowchart LR
   Project -->|save/load| Neon
   UI -->|fallback| Local
 ```
+
+## Save reliability and diagnostics (0.58)
+
+Project writes carry the same-origin admin session cookie. The browser retries one time for network errors and gateway responses (502–504), while other HTTP errors surface the safe API message and status in a toast and persistent provider-state indicator. Detailed database exceptions remain server-side. This improves transient recovery and diagnosis without disclosing database connection details.
 
 ## Cloud persistence addendum (0.51)
 
@@ -290,5 +294,6 @@ Two student sets conflict when they are equal or one is an ancestor of the other
 | 0.55 | 2026-12-31 | Added global time-constraint normalization for gaps, hours, span, and workdays. |
 | 0.56 | 2026-12-31 | Added decimal weight preservation across format adapters and the UI control. |
 | 0.57 | 2026-12-31 | Added explicit database/auth status and initial snapshot bootstrap for an empty Neon database. |
+| 0.58 | 2026-12-31 | Added transient write retry and safe HTTP/API diagnostics for public database saves. |
 
 Related documents: [SRS](SRS.md), [SDD](SDD.md), [FET Parity Tracker](FET_PARITY_TRACKER.md), [Documentation Change Log](DOCUMENTATION_CHANGELOG.md).

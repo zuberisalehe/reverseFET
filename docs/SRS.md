@@ -1,13 +1,17 @@
 # Software Requirements Specification (SRS)
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Document version:** 0.57
+**Document version:** 0.58
 **Status:** Current implementation baseline  
 **Last updated:** 2026-12-31
 
 ## Database connection and first-save addendum (0.57)
 
 The UI reports database states for checking, local-only use, unavailable service, sign-in required, misconfigured admin access, loading, empty database, saving, saved, and loaded. A healthy database does not imply that the current browser session is authenticated. After sign-in, if the project endpoint returns 404 because Neon has no snapshot yet, the app automatically saves the current browser project as the first shared snapshot. A failed request reports the provider and keeps browser storage available.
+
+## Save diagnostics and transient retry addendum (0.58)
+
+The persistent provider indicator shows a concise state in English or Kiswahili. Save requests include the current same-origin session cookie, retry once after network or gateway errors (502–504), and report the returned HTTP status and safe API error text when a save still fails. Browser backup remains available after failure.
 
 ## Cloud persistence addendum (0.51)
 
@@ -230,5 +234,6 @@ The app does not currently support every FET activity, time, space, or student c
 | 0.55 | 2026-12-31 | Added FET global teacher/student gap, hours, span, and days-per-week time-constraint import through resource-roster expansion. |
 | 0.56 | 2026-12-31 | Preserved decimal FET constraint weights across XML, CSV, backup validation, and the weight control. |
 | 0.57 | 2026-12-31 | Added clear database and sign-in status feedback and automatic first-project save when the shared database is empty. |
+| 0.58 | 2026-12-31 | Added bilingual visible save state, same-origin session inclusion, one retry for transient gateway/network failure, and safe HTTP/API error reporting. |
 
 Related documents: [Software Design Description](SDD.md), [System Architecture](SYSTEM_ARCHITECTURE.md), [FET Parity Tracker](FET_PARITY_TRACKER.md), [Documentation Change Log](DOCUMENTATION_CHANGELOG.md).

@@ -992,14 +992,18 @@
       loaded:['Database connected; shared project loaded.','Database imeunganishwa; project ya pamoja imepakiwa.'],
       error:['Database request failed; browser storage is still available.','Ombi la database limeshindikana; hifadhi ya browser bado inapatikana.']
     };
+    const backendStateShortLabels = {
+      checking:['check','angalia'],local:['local','ndani'],unavailable:['offline','haipo'],signIn:['login','ingia'],misconfigured:['setup','usanidi'],loading:['load','pakia'],empty:['save','hifadhi'],saving:['save','hifadhi'],saved:['saved','imehifadhi'],loaded:['ready','tayari'],error:['error','kosa']
+    };
     function setBackendState(state) {
       backendSync.state = state;
       const label = backendStateLabels[state] || backendStateLabels.unavailable;
       const message = `${backendSync.database ? `${backendSync.database}: ` : ''}${label[S.lang ? 1 : 0]}`;
+      const shortState = (backendStateShortLabels[state] || ['status','hali'])[S.lang ? 1 : 0];
       const status = $('#authDbStatus');
       if (status) status.textContent = message;
       const pill = $('#topbar .database-status');
-      if (pill) { pill.textContent = backendSync.database || (state === 'checking' ? 'Database…' : 'Local'); pill.title = message; }
+      if (pill) { pill.textContent = backendSync.database ? `${backendSync.database} · ${shortState}` : (state === 'checking' ? 'Database…' : 'Local'); pill.title = message; }
     }
 
     function restoreSavedProject() {
@@ -2181,7 +2185,7 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
         </div>
         <div class="top-tools">
           <label class="workspace-search"><span class="search-icon" aria-hidden="true">⌕</span><input id="workspaceSearch" type="search" placeholder="Search workspace" aria-label="Search workspace"><kbd>Ctrl K</kbd></label>
-          <div class="top-status"><span class="status-pill database-status" title="${esc(backendStateLabels[backendSync.state]?.[S.lang ? 1 : 0] || '')}">${esc(backendSync.database || (backendSync.state === 'checking' ? 'Database…' : 'Local'))}</span><span class="status-pill">FET 7.14.2</span></div>
+          <div class="top-status"><span class="status-pill database-status" title="${esc(backendStateLabels[backendSync.state]?.[S.lang ? 1 : 0] || '')}">${esc(backendSync.database ? `${backendSync.database} · ${(backendStateShortLabels[backendSync.state] || ['status','hali'])[S.lang ? 1 : 0]}` : (backendSync.state === 'checking' ? 'Database…' : 'Local'))}</span><span class="status-pill">FET 7.14.2</span></div>
           <button class="lang-toggle" data-a="lang" aria-label="${S.lang ? 'Switch to English' : 'Switch to Kiswahili'}">${S.lang ? 'EN' : 'SW'}</button>
           <button class="theme-toggle" data-a="theme" aria-label="Switch to ${themeLabel.toLowerCase()} mode"><span aria-hidden="true">${themeIcon}</span>${themeLabel}</button>
           <span class="top-avatar" aria-label="Arusha Technical College">ATC</span>
@@ -2931,15 +2935,29 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
       backendSync.timer = setTimeout(() => {
         const payload = JSON.stringify(projectBackupDocument());
         backendSync.chain = backendSync.chain.catch(() => {}).then(async () => {
-          const response = await fetch(backendApiUrl('/api/project'), {
-            method:'PUT', headers:{'Content-Type':'application/json'}, body:payload
-          });
-          if (!response.ok) throw new Error(`${backendSync.database || 'Database'} save failed (HTTP ${response.status})`);
-          setBackendState('saved');
+          let lastError;
+          for (let attempt = 0; attempt < 2; attempt++) {
+            try {
+              const response = await fetch(backendApiUrl('/api/project'), {
+                method:'PUT', credentials:'same-origin', headers:{'Content-Type':'application/json'}, body:payload
+              });
+              if (response.ok) { setBackendState('saved'); return; }
+              let detail = '';
+              try { const body = await response.json(); if (typeof body.error === 'string') detail = `: ${body.error}`; } catch {}
+              lastError = new Error(`${backendSync.database || 'Database'} save failed (HTTP ${response.status})${detail}`);
+              if (attempt === 0 && [502,503,504].includes(response.status)) { await new Promise(resolve => setTimeout(resolve, 900)); continue; }
+              throw lastError;
+            } catch (error) {
+              lastError = error;
+              if (attempt === 0 && !(error instanceof Error && /HTTP \d+/.test(error.message))) { await new Promise(resolve => setTimeout(resolve, 900)); continue; }
+              throw lastError;
+            }
+          }
+          throw lastError || new Error(`${backendSync.database || 'Database'} save failed`);
         }).catch(error => {
           console.error(error);
           setBackendState('error');
-          if (!backendSync.warned) { backendSync.warned = true; toast(`${backendSync.database || 'Database'} save failed; browser backup is still available`, true); }
+          if (!backendSync.warned) { backendSync.warned = true; toast(`${error.message}; browser backup is still available`, true); }
         });
       }, 450);
     }

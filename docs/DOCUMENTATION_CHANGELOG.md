@@ -1,5 +1,11 @@
 # Documentation Change Log and Update Policy
 
+## 2026-12-31 — Public Neon save diagnostics
+
+- Kept the provider and compact save state visible in the top bar in English or Kiswahili.
+- Included the same-origin admin session on save and retried one time for network or gateway failures.
+- Displayed the HTTP status and safe API error without exposing server-side database details; updated the SRS, SDD, and architecture notes.
+
 ## 2026-12-31 — Database status and first-project bootstrap
 
 - Added bilingual feedback that distinguishes database health, admin sign-in, empty project state, and save/load outcomes.

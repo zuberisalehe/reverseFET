@@ -1,7 +1,7 @@
 # Software Design Description (SDD)
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Document version:** 0.57
+**Document version:** 0.58
 **Last updated:** 2026-12-31
 
 ## Database status and empty-project bootstrap (0.57)
@@ -36,6 +36,10 @@ sequenceDiagram
     end
   end
 ```
+
+## Save request diagnostics (0.58)
+
+`queueBackendSave` now sends the same-origin session cookie explicitly. It retries once after a network exception or HTTP 502/503/504, with a short delay; authorization and other HTTP failures are not retried. For a non-success response, the UI reads the API's safe JSON `error` string and reports it with the HTTP status. The top-bar pill retains the provider and a compact English/Kiswahili state after redraws; its title and the sign-in gate provide the full status explanation. Server database exceptions remain in server logs and are not returned to the browser.
 
 ## Cloud persistence addendum (0.51)
 
@@ -276,5 +280,6 @@ When editing the app, inspect and update all relevant areas:
 | 0.55 | 2026-12-31 | Documented normalization of global FET teacher/student time rules into the existing per-resource model. |
 | 0.56 | 2026-12-31 | Documented decimal constraint-weight preservation and 0.1-step editing. |
 | 0.57 | 2026-12-31 | Documented database status states and initial snapshot seeding after an authenticated empty read. |
+| 0.58 | 2026-12-31 | Documented same-origin session use, bounded transient retries, and safe save failure diagnostics. |
 
 Related documents: [SRS](SRS.md), [System Architecture](SYSTEM_ARCHITECTURE.md), [FET Parity Tracker](FET_PARITY_TRACKER.md), [Documentation Change Log](DOCUMENTATION_CHANGELOG.md).
