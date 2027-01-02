@@ -1,5 +1,11 @@
 # Documentation Change Log and Update Policy
 
+## 2027-01-02 — Normalize hidden Unicode in resource references
+
+- Remove Unicode formatting marks and collapse whitespace before matching activity student-set names to the saved roster.
+- Keep same-institution reconciliation for student sets absent from the cloud copy; retain field-specific errors for unmatched values.
+- Updated the SRS, SDD, and system architecture; parity remains 75% pending a successful cloud restore.
+
 ## 2027-01-02 — Reconcile missing student sets during cloud restore
 
 - For matching institution names, merge student sets missing from the cloud snapshot from the saved browser copy, including their metadata, before backup validation.
