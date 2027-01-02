@@ -1,7 +1,7 @@
 # Software Design Description (SDD)
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Document version:** 0.62
+**Document version:** 0.63
 **Last updated:** 2026-12-31
 
 ## Database status and empty-project bootstrap (0.57)
@@ -56,6 +56,10 @@ During backup import, the three unavailable-time categories accept omitted `hSta
 ## CSP dead-state cache (0.62)
 
 The complete-search fallback computes a stable state key from sorted `(activityId, day, hour, room)` assignments. It checks a per-run `Set` before domain recomputation and records states with no legal domain, invalid terminal schedules, or exhausted candidate branches. The set is cleared at 60,000 entries to bound memory use. It resets in `startSolver`; a cache hit only skips a previously exhausted state and cannot prune a newly unexplored placement.
+
+## Solver progress rendering (0.63)
+
+`draw(persist = true)` can now render transient progress with persistence disabled. The solver's 30 ms progress tick and elapsed-time refresh use `draw(false)`, avoiding repeated full project JSON serialization and debounce resets while search is active. Solver initialization still saves the current project; `finishSolver` updates the completed or best partial `LS` and calls the default persistent redraw to store the result locally and queue cloud sync.
 
 ## Cloud persistence addendum (0.51)
 
@@ -301,5 +305,6 @@ When editing the app, inspect and update all relevant areas:
 | 0.60 | 2026-12-31 | Documented authenticated project-read retry, error feedback, and browser fallback without clearing local data. |
 | 0.61 | 2026-12-31 | Documented canonicalization of omitted unavailable-time range boundaries during project import. |
 | 0.62 | 2026-12-31 | Documented bounded memoization of failed CSP search states. |
+| 0.63 | 2026-12-31 | Documented non-persistent progress redraws and durable timetable save at solver completion. |
 
 Related documents: [SRS](SRS.md), [System Architecture](SYSTEM_ARCHITECTURE.md), [FET Parity Tracker](FET_PARITY_TRACKER.md), [Documentation Change Log](DOCUMENTATION_CHANGELOG.md).

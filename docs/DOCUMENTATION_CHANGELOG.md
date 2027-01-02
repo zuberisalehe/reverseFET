@@ -1,5 +1,11 @@
 # Documentation Change Log and Update Policy
 
+## 2026-12-31 — Avoid storage writes during solver progress
+
+- Let progress and elapsed-time redraws update the solver screen without serializing the full project on each tick.
+- Keep project persistence for normal edits and save the completed or best partial timetable when generation finishes.
+- Updated the SRS, SDD, and architecture notes; did not revise parity without measured comparisons.
+
 ## 2026-12-31 — Reuse failed solver states
 
 - Add a bounded per-solve cache to skip CSP fallback states that have already been exhausted.

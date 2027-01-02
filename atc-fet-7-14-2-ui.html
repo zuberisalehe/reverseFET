@@ -2131,7 +2131,7 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
       solverClock = setInterval(() => {
         if (!S.run) return;
         S.el = Math.floor((Date.now() - solverStartedAt) / 1000);
-        if (S.cur === 'gen') draw();
+        if (S.cur === 'gen') draw(false);
       }, 1000);
       draw();
     }
@@ -2155,7 +2155,7 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
         S.p = Math.max(S.p, solverBest.length);
       }
       S.el = Math.floor((Date.now() - solverStartedAt) / 1000);
-      if (S.cur === 'gen') draw();
+      if (S.cur === 'gen') draw(false);
     }
     function stopSolver() {
       S.run = 0;
@@ -3711,7 +3711,7 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
     /* =====================================================================
        RENDER & EVENT HANDLERS
        ===================================================================== */
-    function draw() {
+    function draw(persist = true) {
       S.placed = LS.length;
       $('.app').classList.toggle('sidebar-collapsed', !!S.sidebarCollapsed);
       renderNav();
@@ -3745,7 +3745,7 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
           if (b.childElementCount === 0 && labels[label]) b.textContent = labels[label];
         });
       }
-      saveProject();
+      if (persist) saveProject();
     }
 
     function go(k) {

@@ -1,7 +1,7 @@
 # Software Requirements Specification (SRS)
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Document version:** 0.62
+**Document version:** 0.63
 **Status:** Current implementation baseline  
 **Last updated:** 2026-12-31
 
@@ -28,6 +28,10 @@ When loading a project backup, teacher, student-set, and room unavailability rul
 ## Solver dead-end reuse addendum (0.62)
 
 The CSP fallback stores a bounded set of failed partial placement states during one solve. If the search reaches the same assignment state again, it skips re-exploring that dead end. The cache resets for each generation run and does not change candidate rules, placement legality, or solver limits.
+
+## Solver progress persistence addendum (0.63)
+
+Solver progress redraws update the screen without repeatedly serializing project data or scheduling cloud writes. A normal project edit still saves immediately, and the complete or best partial timetable is persisted when the solver finishes.
 
 ## Cloud persistence addendum (0.51)
 
@@ -255,5 +259,6 @@ The app does not currently support every FET activity, time, space, or student c
 | 0.60 | 2026-12-31 | Added local fallback and safe diagnostics when the shared Neon project cannot be loaded. |
 | 0.61 | 2026-12-31 | Normalized omitted start/end boundaries in saved unavailability rules so valid partial-day rules load correctly. |
 | 0.62 | 2026-12-31 | Added a bounded per-run cache of failed partial placement states to the CSP fallback. |
+| 0.63 | 2026-12-31 | Separated transient solver progress redraws from project persistence and retained save-on-completion. |
 
 Related documents: [Software Design Description](SDD.md), [System Architecture](SYSTEM_ARCHITECTURE.md), [FET Parity Tracker](FET_PARITY_TRACKER.md), [Documentation Change Log](DOCUMENTATION_CHANGELOG.md).
