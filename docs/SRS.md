@@ -1,7 +1,7 @@
 # Software Requirements Specification (SRS)
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Document version:** 0.63
+**Document version:** 0.65
 **Status:** Current implementation baseline  
 **Last updated:** 2026-12-31
 
@@ -32,6 +32,10 @@ The CSP fallback stores a bounded set of failed partial placement states during 
 ## Solver progress persistence addendum (0.63)
 
 Solver progress redraws update the screen without repeatedly serializing project data or scheduling cloud writes. A normal project edit still saves immediately, and the complete or best partial timetable is persisted when the solver finishes.
+
+## Selected-activity minimum-days addendum (0.64)
+
+Minimum-days-between-activities constraints can target an explicit group of activity IDs as well as all active activities of one subject. The selected-activity form preserves FET's `Consecutive_If_Same_Day` option and is enforced by solver ranking, hard-rule placement checks, manual moves, backup validation, CSV, and FET XML import/export.
 
 ## Cloud persistence addendum (0.51)
 
@@ -260,5 +264,7 @@ The app does not currently support every FET activity, time, space, or student c
 | 0.61 | 2026-12-31 | Normalized omitted start/end boundaries in saved unavailability rules so valid partial-day rules load correctly. |
 | 0.62 | 2026-12-31 | Added a bounded per-run cache of failed partial placement states to the CSP fallback. |
 | 0.63 | 2026-12-31 | Separated transient solver progress redraws from project persistence and retained save-on-completion. |
+| 0.64 | 2026-12-31 | Added selected-activity minimum-days rules with same-day consecutive behavior across solver, editor, backup, CSV, and FET XML. |
+| 0.65 | 2026-12-31 | Preserved FET `ConstraintTwoActivitiesConsecutive` as a distinct XML type through CSV and FET import/export, and ignored inactive grouped rules during locked-placement validation. |
 
 Related documents: [Software Design Description](SDD.md), [System Architecture](SYSTEM_ARCHITECTURE.md), [FET Parity Tracker](FET_PARITY_TRACKER.md), [Documentation Change Log](DOCUMENTATION_CHANGELOG.md).

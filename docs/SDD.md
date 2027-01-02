@@ -1,7 +1,7 @@
 # Software Design Description (SDD)
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Document version:** 0.63
+**Document version:** 0.65
 **Last updated:** 2026-12-31
 
 ## Database status and empty-project bootstrap (0.57)
@@ -60,6 +60,12 @@ The complete-search fallback computes a stable state key from sorted `(activityI
 ## Solver progress rendering (0.63)
 
 `draw(persist = true)` can now render transient progress with persistence disabled. The solver's 30 ms progress tick and elapsed-time refresh use `draw(false)`, avoiding repeated full project JSON serialization and debounce resets while search is active. Solver initialization still saves the current project; `finishSolver` updates the completed or best partial `LS` and calls the default persistent redraw to store the result locally and queue cloud sync.
+
+## Selected activity minimum-days rules (0.64)
+
+`Activities min days` stores a string target of selected activity IDs, a numeric day distance, weight/active fields, and `{ids, consecutiveIfSameDay}`. For each selected pair, `activitiesMinDaysExcess` counts a violation when the day distance is below the limit, except that same-day pairs are allowed when the FET flag is true and the pair is adjacent in either order. Incremental candidate scoring applies weighted penalties or blocks 100% rules; the same helper is used by backup/FET locked-placement checks and manual moves. FET imports remain subject-wide in the legacy model only when IDs equal the subject's full activity set and the consecutive flag is false; partial or flagged rules use the selected-activity model. CSV and `.fet` export retain IDs and flag.
+
+`Activities grouped` stores selected activity IDs and, when imported from FET or constraints CSV, an optional `xmlType`. The parser accepts `ConstraintTwoActivitiesConsecutive` alongside the grouped aliases, then records the exact input tag. XML export reuses the exact valid two-activity tag; solver evaluation still enforces a consecutive same-day block. CSV round-trips the tag through the optional `xml_type` column. Unsupported tag/count combinations are rejected during CSV import.
 
 ## Cloud persistence addendum (0.51)
 
@@ -306,5 +312,7 @@ When editing the app, inspect and update all relevant areas:
 | 0.61 | 2026-12-31 | Documented canonicalization of omitted unavailable-time range boundaries during project import. |
 | 0.62 | 2026-12-31 | Documented bounded memoization of failed CSP search states. |
 | 0.63 | 2026-12-31 | Documented non-persistent progress redraws and durable timetable save at solver completion. |
+| 0.64 | 2026-12-31 | Documented selected-activity minimum-days constraint modeling and adapters. |
+| 0.65 | 2026-12-31 | Documented exact FET consecutive-pair XML type preservation and inactive grouped-rule checking. |
 
 Related documents: [SRS](SRS.md), [System Architecture](SYSTEM_ARCHITECTURE.md), [FET Parity Tracker](FET_PARITY_TRACKER.md), [Documentation Change Log](DOCUMENTATION_CHANGELOG.md).

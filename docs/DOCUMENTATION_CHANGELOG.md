@@ -1,5 +1,18 @@
 # Documentation Change Log and Update Policy
 
+## 2026-12-31 — Preserve FET consecutive-pair constraints
+
+- Import and export `ConstraintTwoActivitiesConsecutive` without converting it to a generic grouped rule.
+- Preserve its XML type through the constraints CSV `xml_type` column and validated backups; retain grouped behavior in the solver and move checks.
+- Correct locked-placement validation to ignore inactive grouped rules.
+- Updated the SRS, SDD, architecture, and parity tracker; kept the overall estimate at 72% because native round-trip evidence is still outstanding.
+
+## 2026-12-31 — Selected-activity minimum-days constraints
+
+- Preserve FET minimum-days rules that apply to a selected activity group instead of only a full subject set.
+- Model `Consecutive_If_Same_Day` in solver scoring, hard checks, manual moves, backup validation, CSV, and `.fet` interchange.
+- Updated SRS, SDD, architecture, and the parity tracker; kept native FET round-trip as outstanding evidence.
+
 ## 2026-12-31 — Avoid storage writes during solver progress
 
 - Let progress and elapsed-time redraws update the solver screen without serializing the full project on each tick.

@@ -1,7 +1,7 @@
 # FET 7.14.2 Parity Tracker
 
 **Snapshot date:** 2026-12-31  
-**Current estimated parity:** **71%**
+**Current estimated parity:** **72%**
 **Previous estimate:** 99% (prior estimate overstated full FET compatibility)
 
 **Solver improvement note:** Complete schedules now receive a bounded local-polish pass over unlocked activities. It preserves the app's modeled hard rules and keeps only moves that lower ATC's modeled soft-penalty estimate. This does not change the 71% planning estimate: it neither expands FET constraint coverage nor demonstrates equivalent optimization quality.
@@ -12,18 +12,22 @@
 
 **Weight precision note:** Supported `.fet` weights now accept decimal percentages and pass them through CSV and project backups. This closes a known import incompatibility; the parity estimate remains 71% until a native FET fixture verifies the combined import/export path.
 
+**Selected min-days note:** FET minimum-days rules now retain explicit activity-ID scope and `Consecutive_If_Same_Day` behavior through import, solving, manual moves, backup, CSV, and export. The estimate increased only modestly because the broader native 7.14.2 round-trip and solver-quality evidence remain outstanding.
+
+**Consecutive-pair note:** `ConstraintTwoActivitiesConsecutive` now keeps its exact FET XML tag through `.fet` import/export and the constraints CSV `xml_type` field. Its activities use the existing grouped-block solver and move checks. This is a narrow interoperability addition; it does not justify another percentage increase without native FET round-trip evidence.
+
 ## How the percentage is estimated
 
 The percentage is a planning estimate, not a compatibility certificate. It is a weighted score over user-visible areas needed to replace FET for common timetable work. Each area is rated against FET 7.14.2, then multiplied by its weight. The estimate must be revised when a capability is implemented and verified, or when a gap is discovered.
 
 | Area | Weight | Current completion estimate | Weighted points | Evidence / limit |
 |---|---:|---:|---:|---|
-| Input model and data-entry modules | 20% | 75% | 15.0 | Common institution, resource, nested student-set, activity, and many constraint inputs are implemented. FET has additional activity shapes and constraint scopes that the app does not represent. |
-| Solver and constraint behavior | 30% | 60% | 18.0 | The browser solver handles a broad modeled subset and has passed small ATC schedules. It does not implement the full set of FET constraints or establish equivalent solve quality and performance on large projects. |
-| FET 7.14.2 project interchange | 25% | 70% | 17.5 | Small-project export opened and saved in native FET, and a semantic comparator passed. Browser reimport of a native-saved project containing the newer building rules remains unverified; unsupported active constraints are rejected. |
+| Input model and data-entry modules | 20% | 77% | 15.4 | Common institution, resource, nested student-set, activity, and many constraint inputs are implemented, now including selected-activity minimum-days scope. FET has additional activity shapes and constraint scopes that the app does not represent. |
+| Solver and constraint behavior | 30% | 61% | 18.3 | The browser solver models selected-activity minimum-days spacing with same-day consecutive behavior alongside its existing constraint subset. It does not implement the full set of FET constraints or establish equivalent solve quality and performance on large projects. |
+| FET 7.14.2 project interchange | 25% | 71% | 17.75 | Selected-activity minimum-days rules now retain IDs and the same-day flag in FET import/export. Small-project native round-trip evidence does not yet cover all supported constraints; browser reimport of a native-saved project containing newer building rules remains unverified. |
 | Manual timetable review and outputs | 15% | 85% | 12.75 | Grid review, move/lock, CSV, `.fet`, and printable timetable outputs are implemented. Compatibility and behavior across broader FET data remain to be exercised. |
 | Backend and operational readiness | 10% | 75% | 7.5 | Neon health/login and Git connection are verified, and local H2 persistence has browser evidence. A real cloud project save/restore round-trip and broader operational checks remain open. |
-| **Total** | **100%** |  | **70.75% → 71%** | Planning estimate rounded to the nearest whole percent. It is not a compatibility certificate or a solver benchmark. |
+| **Total** | **100%** |  | **71.70% → 72%** | Planning estimate rounded to the nearest whole percent. It is not a compatibility certificate or a solver benchmark. |
 
 ## Constraint support snapshot
 
@@ -40,7 +44,7 @@ The app currently models the following FET constraint families, with the stated 
 - Student-set maximum days per week.
 - Teacher and student-set maximum hours continuously, with hierarchy-aware student scope.
 - Teacher minimum hours per day, including the `Allow_Empty_Days` option.
-- Minimum days between activities, subject-scoped in the current app model.
+- Minimum days between activities, subject-scoped or selected-activity-ID-scoped, including `Consecutive_If_Same_Day` for selected groups.
 - Activity preferred starting time as an exact non-permanent preference and permanently locked placement; alternative slot groups are not yet represented.
 - Activity preferred starting-time slot sets, including the legacy FET list form on import.
 - Grouped preferred time slots filtered by teacher, student set, subject, activity tag, and optional duration.
@@ -82,6 +86,8 @@ The downloaded university FET sample still cannot be imported as a whole because
 ## Change history
 
 | 2026-12-31 | Recalibrated the weighted estimate because the prior 99% score conflicted with documented unsupported FET constraints and unverified native-saved-project import. | 71% |
+| 2026-12-31 | Added selected-activity minimum-days scope with solver, manual move, backup, CSV, and `.fet` support; kept the native round-trip limitation. | 72% |
+| 2026-12-31 | Preserved the `ConstraintTwoActivitiesConsecutive` XML type through `.fet` and constraints CSV, and fixed inactive grouped-rule validation. | 72% |
 
 | Date | Change | Parity estimate |
 |---|---|---:|

@@ -1,7 +1,7 @@
 # System Architecture
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Architecture document version:** 0.63
+**Architecture document version:** 0.65
 **Last updated:** 2026-12-31
 
 ## Database state and initial project persistence (0.57)
@@ -49,6 +49,10 @@ The recursive CSP fallback maintains a per-run cache keyed by canonical activity
 ## Solver UI and persistence separation (0.63)
 
 Progress and elapsed-time redraws are transient and do not serialize the project or enqueue cloud persistence. Project changes continue using the persistent redraw path, and solver completion writes the returned full or best partial timetable through the regular local-first save path.
+
+## Selected-activity minimum-days constraint (0.64)
+
+The domain model now represents FET minimum-days spacing on an explicit activity-ID set when the rule is not exactly subject-wide. Its pairwise evaluator applies day distance and the `Consecutive_If_Same_Day` exception consistently in candidate scoring, schedule validation, backup load, and manual timetable moves. XML and CSV adapters preserve the selected IDs and flag; subject-wide rules keep their existing compact category.
 
 ## Cloud persistence addendum (0.51)
 
@@ -320,5 +324,7 @@ Two student sets conflict when they are equal or one is an ancestor of the other
 | 0.61 | 2026-12-31 | Canonicalized omitted start/end periods in imported unavailability constraints. |
 | 0.62 | 2026-12-31 | Added bounded per-solve memoization of CSP dead-end states. |
 | 0.63 | 2026-12-31 | Separated transient solver redraws from local/cloud persistence writes. |
+| 0.64 | 2026-12-31 | Added selected-activity minimum-days rules through the solver, validation, and interchange adapters. |
+| 0.65 | 2026-12-31 | Added exact FET consecutive-pair XML tag preservation through constraints CSV and XML adapters. |
 
 Related documents: [SRS](SRS.md), [SDD](SDD.md), [FET Parity Tracker](FET_PARITY_TRACKER.md), [Documentation Change Log](DOCUMENTATION_CHANGELOG.md).
