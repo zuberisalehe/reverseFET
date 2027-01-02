@@ -1,5 +1,11 @@
 # Documentation Change Log and Update Policy
 
+## 2027-01-02 — Reconcile only referenced student sets
+
+- Remove the institution-name gate and merge only cloud activity/constraint student sets missing from the browser-matched roster, including missing hierarchy parents.
+- This repairs stale cloud references without importing unrelated browser roster entries; retain strict import validation and local fallback.
+- Updated SRS, SDD, and system architecture; parity remains 75% until cloud restore and persistence are confirmed.
+
 ## 2027-01-02 — Normalize hidden Unicode in resource references
 
 - Remove Unicode formatting marks and collapse whitespace before matching activity student-set names to the saved roster.

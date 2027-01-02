@@ -1,7 +1,7 @@
 # System Architecture
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Architecture document version:** 0.72
+**Architecture document version:** 0.73
 **Last updated:** 2027-01-02
 
 ## Database state and initial project persistence (0.57)
@@ -70,9 +70,9 @@ Activity preferred-time slot sets retain a validated FET XML tag in their rule s
 
 The restore adapter now migrates legacy activity aliases and scalar types before checking resource membership. It trims and normalizes references, resolves a case-insensitive match only when unique, maps an absent tag to `General`, and canonicalizes duration, ID, and active state. Invalid unmatched resources remain rejected with field-specific feedback. A cloud restore that changed activity records sets the existing initial-seed/save flag so the canonical snapshot is written after backend sync becomes ready.
 
-## Student-set reference compatibility (0.72)
+## Student-set reference compatibility (0.73)
 
-The restore boundary recognizes singular/plural student-set activity aliases and unwraps common name-bearing objects and one-item arrays. Reference matching uses NFKC normalization, strips Unicode format marks, collapses whitespace, and compares case-insensitively. Before validating a cloud snapshot, `initializeBackendSync` checks that the cloud and browser backups identify the same institution, then merges names absent from the cloud student roster plus corresponding browser metadata. A valid restore queues the canonical merged snapshot for cloud persistence. The importer still rejects ambiguous or unmatched references with the activity ID and value; the fallback path preserves browser state if restore fails.
+The restore boundary recognizes singular/plural student-set activity aliases and unwraps common name-bearing objects and one-item arrays. Reference matching uses NFKC normalization, strips Unicode format marks, collapses whitespace, and compares case-insensitively. Before validating a cloud snapshot, `initializeBackendSync` collects student-set names referenced by activities and student constraints, then merges only missing references found in the browser roster plus any missing hierarchy parents and their metadata. A valid restore queues the canonical merged snapshot for cloud persistence. The importer still rejects ambiguous or unmatched references with the activity ID and value; the fallback path preserves browser state if restore fails.
 
 ## Cloud persistence addendum (0.51)
 

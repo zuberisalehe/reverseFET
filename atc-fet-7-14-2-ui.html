@@ -3073,15 +3073,21 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
           try {
             const cloudBackup = JSON.parse(payload), browserBackup = projectBackupDocument();
             const foldName = value => String(value ?? '').normalize('NFKC').replace(/[\p{Cf}\u200B-\u200D\uFEFF]/gu, '').replace(/\s+/gu, ' ').trim().toLocaleLowerCase();
-            if (cloudBackup?.format === 'atc-fet-project' && cloudBackup.version === 1 && cloudBackup.fetVersion === '7.14.2' && typeof cloudBackup.institution === 'string' && typeof browserBackup.institution === 'string' && foldName(cloudBackup.institution) === foldName(browserBackup.institution) && Array.isArray(cloudBackup.resources?.stud) && Array.isArray(browserBackup.resources?.stud)) {
+            if (cloudBackup?.format === 'atc-fet-project' && cloudBackup.version === 1 && cloudBackup.fetVersion === '7.14.2' && Array.isArray(cloudBackup.resources?.stud) && Array.isArray(browserBackup.resources?.stud)) {
               const cloudKeys = new Set(cloudBackup.resources.stud.map(foldName));
-              const missingLocalSets = browserBackup.resources.stud.filter(name => !cloudKeys.has(foldName(name)));
+              const studentRefs = new Set();
+              const readStudentRef = value => { if (typeof value === 'string' || typeof value === 'number') return String(value).trim(); if (Array.isArray(value) && value.length === 1) return readStudentRef(value[0]); if (value && typeof value === 'object') for (const key of ['name','Name','label','Label','value','Value','studentSet','student_set','studentSetName','studentsSetName']) { const found = readStudentRef(value[key]); if (found) return found; } return ''; };
+              for (const activity of cloudBackup.activities || []) { const fields = [activity.st,activity.studentSet,activity.StudentSet,activity.student_set,activity.studentSetName,activity.student_set_name,activity.students,activity.Students,activity.studentsSet,activity.students_set,activity.studentsSetName,activity.students_name], rawRef = fields.find(value => value !== undefined && value !== null && (typeof value !== 'string' || value.trim())); const ref = readStudentRef(rawRef); if (ref) studentRefs.add(foldName(ref)); }
+              for (const [category, rules] of Object.entries(cloudBackup.constraints || {})) if (category.startsWith('Students') && Array.isArray(rules)) for (const rule of rules) if (Array.isArray(rule) && typeof rule[0] === 'string') studentRefs.add(foldName(rule[0]));
+              const missingLocalSets = browserBackup.resources.stud.filter(name => studentRefs.has(foldName(name)) && !cloudKeys.has(foldName(name)));
               if (missingLocalSets.length) {
-                cloudBackup.resources.stud = [...cloudBackup.resources.stud, ...missingLocalSets];
-                cloudBackup.studentMeta = {...(browserBackup.studentMeta || {}), ...(cloudBackup.studentMeta || {})};
+                const additions = new Set(missingLocalSets), localMeta = browserBackup.studentMeta || {};
+                for (const name of [...additions]) { let parent = localMeta[name]?.parent, depth = 0; while (parent && depth++ < 32 && browserBackup.resources.stud.includes(parent)) { if (!cloudKeys.has(foldName(parent))) additions.add(parent); parent = localMeta[parent]?.parent; } }
+                cloudBackup.resources.stud = [...cloudBackup.resources.stud, ...[...additions].filter(name => !cloudKeys.has(foldName(name)))];
+                cloudBackup.studentMeta = {...localMeta, ...(cloudBackup.studentMeta || {})};
                 payload = JSON.stringify(cloudBackup);
                 seedBrowserProject = true;
-                note('Reconciled student sets during cloud restore', `${missingLocalSets.length} student sets recovered from this browser copy`);
+                note('Reconciled student sets during cloud restore', `${additions.size} referenced student sets recovered from this browser copy`);
               }
             }
           } catch (error) {

@@ -1,13 +1,13 @@
 # Software Requirements Specification (SRS)
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Document version:** 0.72
+**Document version:** 0.73
 **Status:** Current implementation baseline  
 **Last updated:** 2027-01-02
 
-## Legacy student-set backup compatibility addendum (0.72)
+## Legacy student-set backup compatibility addendum (0.73)
 
-When restoring a project backup, the activity adapter shall accept supported singular and plural student-set field aliases and unwrap a named student-set reference from common object wrappers or a one-item list. Reference matching shall normalize Unicode compatibility forms, hidden formatting characters, and whitespace before case-insensitive comparison. For the same institution, cloud restore shall reconcile student sets missing from the cloud roster from the saved browser copy, including their hierarchy metadata, before validation and queue the repaired snapshot for persistence. It shall resolve a normalized exact match only when unique, reject still-unmatched references with the activity ID and received value, and preserve the browser copy if restore fails. Parity remains unchanged until the affected cloud snapshot restores successfully.
+When restoring a project backup, the activity adapter shall accept supported singular and plural student-set field aliases and unwrap a named student-set reference from common object wrappers or a one-item list. Reference matching shall normalize Unicode compatibility forms, hidden formatting characters, and whitespace before case-insensitive comparison. Cloud restore shall reconcile only student sets explicitly referenced by cloud activities or student constraints when they are absent from the cloud roster but present in the saved browser copy; it shall also include missing hierarchy parents and queue the repaired snapshot for persistence. It shall resolve a normalized exact match only when unique, reject still-unmatched references with the activity ID and received value, and preserve the browser copy if restore fails. Parity remains unchanged until the affected cloud snapshot restores successfully.
 
 ## Database connection and first-save addendum (0.57)
 
