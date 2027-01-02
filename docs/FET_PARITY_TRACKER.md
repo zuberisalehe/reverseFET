@@ -1,8 +1,8 @@
 # FET 7.14.2 Parity Tracker
 
 **Snapshot date:** 2027-01-02
-**Current estimated parity:** **75%**
-**Previous estimate:** 99% (prior estimate overstated full FET compatibility)
+**Current estimated parity:** **76%**
+**Previous estimate:** 75% (99% was an earlier overestimate of full FET compatibility)
 
 **Solver improvement note:** Complete schedules now receive a bounded local-polish pass over unlocked activities. It preserves the app's modeled hard rules and keeps only moves that lower ATC's modeled soft-penalty estimate. This does not change the 71% planning estimate: it neither expands FET constraint coverage nor demonstrates equivalent optimization quality.
 
@@ -22,7 +22,7 @@
 
 **Preferred-time list note:** Activity-specific FET alternative starting-time lists now preserve their legacy or newer XML tag through import/export and constraints CSV. Both tags use the same slot validation and solver logic; the total estimate is now 75%.
 
-**Project restore note:** Older activity field names and common scalar formats now normalize before cloud/backup validation, and successful cloud migrations are queued for persistence. The estimate stays 75% until the specific reported cloud record is confirmed to restore cleanly.
+**Project restore note:** The reported cloud project restored after normalizing student-set references and reconciling referenced roster entries from the browser copy. The deployed UI confirmed Neon connected and the repaired project saved. The weighted estimate rises to 76%; solver coverage and native FET round-trip gaps remain unchanged.
 
 ## How the percentage is estimated
 
@@ -34,8 +34,8 @@ The percentage is a planning estimate, not a compatibility certificate. It is a 
 | Solver and constraint behavior | 30% | 65% | 19.5 | The browser solver models selected-activity minimum-days spacing, daily interval maximum building changes, and minimum gaps between building changes alongside its existing subset. It does not implement the full set of FET constraints or establish equivalent solve quality and performance on large projects. |
 | FET 7.14.2 project interchange | 25% | 78% | 19.5 | Selected-activity minimum-days and building-change rules retain their activity IDs, bounds, and minimums; both activity-specific preferred-time list tags now survive import/export. Small-project native round-trip evidence does not yet cover all supported constraints; browser reimport of a native-saved project containing newer building rules remains unverified. |
 | Manual timetable review and outputs | 15% | 85% | 12.75 | Grid review, move/lock, CSV, `.fet`, and printable timetable outputs are implemented. Compatibility and behavior across broader FET data remain to be exercised. |
-| Backend and operational readiness | 10% | 75% | 7.5 | Neon health/login and Git connection are verified, and local H2 persistence has browser evidence. A real cloud project save/restore round-trip and broader operational checks remain open. |
-| **Total** | **100%** |  | **75.05% → 75%** | Planning estimate rounded to the nearest whole percent. It is not a compatibility certificate or a solver benchmark. |
+| Backend and operational readiness | 10% | 85% | 8.5 | Neon health/login, repaired cloud restore, automatic save confirmation, Git connection, and local H2 persistence have browser evidence. Broader persistence and operational checks remain open. |
+| **Total** | **100%** |  | **76.05% → 76%** | Planning estimate rounded to the nearest whole percent. It is not a compatibility certificate or a solver benchmark. |
 
 ## Constraint support snapshot
 
@@ -101,6 +101,7 @@ The downloaded university FET sample still cannot be imported as a whole because
 | 2026-12-31 | Added teacher/student-set maximum building changes per daily hour interval across solver and FET/CSV adapters. | 73% |
 | 2027-01-02 | Added teacher/student-set minimum gaps between building changes with solver, backup, move, CSV, and FET XML support. | 74% |
 | 2027-01-02 | Preserved the legacy activity preferred starting-times list type through FET XML and constraints CSV. | 75% |
+| 2027-01-02 | Repaired Activity 201's student-set reference from the saved browser roster; the deployed UI confirmed Neon connected and the repaired project saved. | 76% |
 
 | Date | Change | Parity estimate |
 |---|---|---:|

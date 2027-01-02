@@ -1,12 +1,14 @@
 # Software Design Description (SDD)
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Document version:** 0.73
+**Document version:** 0.74
 **Last updated:** 2027-01-02
 
-## Legacy student-set reference adapter (0.73)
+## Legacy student-set reference adapter (0.74)
 
 The backup importer recognizes singular and plural student-set aliases and unwraps names from object references and one-item arrays. Name comparison applies NFKC normalization, removes Unicode format marks, and collapses whitespace before a case-insensitive exact match. Before import, `initializeBackendSync` collects student-set references from cloud activities and student constraints, then adds only missing referenced local sets and their missing parents with browser hierarchy metadata. Successful validation queues this repaired snapshot for persistence. References still unmatched after reconciliation are rejected with the activity ID and value; failed restore preserves the local browser project.
+
+The public deployment displayed a successful Neon connection and confirmed that the repaired cloud project was saved after restore.
 
 ## Database status and empty-project bootstrap (0.57)
 

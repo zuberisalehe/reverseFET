@@ -1,28 +1,10 @@
 # Documentation Change Log and Update Policy
 
-## 2027-01-02 — Reconcile only referenced student sets
+## 2027-01-02 — Repair and verify cloud student-set restore
 
-- Remove the institution-name gate and merge only cloud activity/constraint student sets missing from the browser-matched roster, including missing hierarchy parents.
-- This repairs stale cloud references without importing unrelated browser roster entries; retain strict import validation and local fallback.
-- Updated SRS, SDD, and system architecture; parity remains 75% until cloud restore and persistence are confirmed.
-
-## 2027-01-02 — Normalize hidden Unicode in resource references
-
-- Remove Unicode formatting marks and collapse whitespace before matching activity student-set names to the saved roster.
-- Keep same-institution reconciliation for student sets absent from the cloud copy; retain field-specific errors for unmatched values.
-- Updated the SRS, SDD, and system architecture; parity remains 75% pending a successful cloud restore.
-
-## 2027-01-02 — Reconcile missing student sets during cloud restore
-
-- For matching institution names, merge student sets missing from the cloud snapshot from the saved browser copy, including their metadata, before backup validation.
-- Persist the merged canonical snapshot after a successful restore; preserve local fallback if it still fails.
-- Update the student-reference compatibility addendum in SRS, SDD, and architecture; keep parity at 75% until the affected cloud restore is confirmed.
-
-## 2027-01-02 — Expand legacy student-set backup compatibility
-
-- Recognize singular and plural student-set aliases and unwrap common object or one-item-list reference shapes.
-- Keep exact unique-name matching and report the Activity ID plus unmatched value to help identify incompatible cloud records.
-- Updated SRS, SDD, and architecture; parity remains at 75% pending successful restore of the affected cloud snapshot.
+- Normalize legacy student-set aliases and hidden Unicode/whitespace before matching references.
+- Merge only referenced student sets missing from the cloud roster from the saved browser project, including missing hierarchy parents and metadata; retain strict validation and local fallback.
+- Verified on the public deployment: Neon connected and confirmed the repaired project saved. Updated SRS, SDD, architecture, and parity tracker; estimate increased to 76%.
 
 ## 2027-01-02 — Normalize legacy activity data on project restore
 
