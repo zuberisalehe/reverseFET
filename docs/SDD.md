@@ -1,7 +1,7 @@
 # Software Design Description (SDD)
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Document version:** 0.78
+**Document version:** 0.79
 **Last updated:** 2027-01-03
 
 ## FET 7.14 patch-version compatibility (0.78)
@@ -364,3 +364,7 @@ When editing the app, inspect and update all relevant areas:
 | 0.71 | 2027-01-03 | Documented real-day maximum-hours and maximum-gaps calculation, the teacher exception, and adapter validation. Weighted planning estimate is 85%. |
 
 Related documents: [SRS](SRS.md), [System Architecture](SYSTEM_ARCHITECTURE.md), [FET Parity Tracker](FET_PARITY_TRACKER.md), [Documentation Change Log](DOCUMENTATION_CHANGELOG.md).
+
+## Chrome fixture verification (0.79)
+A repeatable isolated Chrome harness exercises the actual import, solver, and exporters with the university .fet fixture. It confirmed import and exposed a full-rule solver shortfall (19/28). Diagnostic relaxation reached 28/28 but is not a release acceptance result. The harness removes its temporary profile and HTML after each run.
+

@@ -1,7 +1,7 @@
 # Software Requirements Specification (SRS)
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Document version:** 0.78
+**Document version:** 0.79
 **Status:** Current implementation baseline  
 **Last updated:** 2027-01-03
 
@@ -317,3 +317,7 @@ The app does not currently support every FET activity, time, space, or student c
 | 0.75 | 2027-01-03 | Added teacher and student-set consecutive-hour caps by activity tag across FET XML, CSV, backup, solver, and manual validation; weighted planning estimate rounds to 95%. |
 
 Related documents: [Software Design Description](SDD.md), [System Architecture](SYSTEM_ARCHITECTURE.md), [FET Parity Tracker](FET_PARITY_TRACKER.md), [Documentation Change Log](DOCUMENTATION_CHANGELOG.md).
+
+## Fixture verification status (0.79)
+The application shall preserve imported FET constraint values, including non-100% maximum-gap weights, and recognize both preferred-day/hour element aliases used by FET 7.14.x. Browser verification on the 28-activity university fixture currently confirms import only; the solver must still place all activities under the full imported hard-rule set before this acceptance criterion is met.
+

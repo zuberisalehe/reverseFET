@@ -1,7 +1,7 @@
 # System Architecture
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Architecture document version:** 0.78
+**Architecture Document version:** 0.79
 **Last updated:** 2027-01-03
 
 ## FET 7.14 patch-version import boundary (0.78)
@@ -393,3 +393,7 @@ Two student sets conflict when they are equal or one is an ancestor of the other
 | 0.75 | 2027-01-03 | Added teacher and student-set consecutive-hour caps scoped to an activity tag. |
 
 Related documents: [SRS](SRS.md), [SDD](SDD.md), [FET Parity Tracker](FET_PARITY_TRACKER.md), [Documentation Change Log](DOCUMENTATION_CHANGELOG.md).
+
+## Browser fixture verification path (0.79)
+The verification harness injects the fixture into an isolated copy of the single-file client and runs import, solve, and XML/CSV/print generation in headless Chrome. It does not connect to Neon or modify saved project data. Current full-constraint solve result is incomplete (19/28); exports are only asserted on complete schedules.
+
