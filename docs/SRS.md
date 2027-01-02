@@ -1,13 +1,13 @@
 # Software Requirements Specification (SRS)
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Document version:** 0.70
+**Document version:** 0.71
 **Status:** Current implementation baseline  
 **Last updated:** 2027-01-02
 
-## Legacy student-set backup compatibility addendum (0.70)
+## Legacy student-set backup compatibility addendum (0.71)
 
-When restoring a project backup, the activity adapter shall accept supported singular and plural student-set field aliases and unwrap a named student-set reference from common object wrappers or a one-item list. It shall resolve a case-insensitive exact match only when unique, reject unmatched references with the activity ID and received value, and preserve the browser copy if restore fails. Parity remains unchanged until the affected cloud snapshot restores successfully.
+When restoring a project backup, the activity adapter shall accept supported singular and plural student-set field aliases and unwrap a named student-set reference from common object wrappers or a one-item list. For the same institution, cloud restore shall reconcile student sets missing from the cloud roster from the saved browser copy, including their hierarchy metadata, before validation and queue the repaired snapshot for persistence. It shall resolve a case-insensitive exact match only when unique, reject still-unmatched references with the activity ID and received value, and preserve the browser copy if restore fails. Parity remains unchanged until the affected cloud snapshot restores successfully.
 
 ## Database connection and first-save addendum (0.57)
 

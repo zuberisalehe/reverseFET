@@ -3069,7 +3069,25 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
         }
         if (!saved) throw new Error(`${backendSync.database || 'Database'} project load failed: ${loadError?.message || 'network request failed'}`);
         if (saved.ok) {
-          const payload = await saved.text();
+          let payload = await saved.text();
+          try {
+            const cloudBackup = JSON.parse(payload), browserBackup = projectBackupDocument();
+            const foldName = value => String(value ?? '').normalize('NFKC').replace(/[\p{Cf}\u200B-\u200D\uFEFF]/gu, '').replace(/\s+/gu, ' ').trim().toLocaleLowerCase();
+            if (cloudBackup?.format === 'atc-fet-project' && cloudBackup.version === 1 && cloudBackup.fetVersion === '7.14.2' && typeof cloudBackup.institution === 'string' && typeof browserBackup.institution === 'string' && foldName(cloudBackup.institution) === foldName(browserBackup.institution) && Array.isArray(cloudBackup.resources?.stud) && Array.isArray(browserBackup.resources?.stud)) {
+              const cloudKeys = new Set(cloudBackup.resources.stud.map(foldName));
+              const missingLocalSets = browserBackup.resources.stud.filter(name => !cloudKeys.has(foldName(name)));
+              if (missingLocalSets.length) {
+                cloudBackup.resources.stud = [...cloudBackup.resources.stud, ...missingLocalSets];
+                cloudBackup.studentMeta = {...(browserBackup.studentMeta || {}), ...(cloudBackup.studentMeta || {})};
+                payload = JSON.stringify(cloudBackup);
+                seedBrowserProject = true;
+                note('Reconciled student sets during cloud restore', `${missingLocalSets.length} student sets recovered from this browser copy`);
+              }
+            }
+          } catch (error) {
+            if (error instanceof SyntaxError) throw error;
+            console.warn('Could not reconcile student sets from browser copy; validating cloud snapshot as stored.', error);
+          }
           const restored = importProjectBackup(payload);
           if (restored.includes('normalized legacy activity')) seedBrowserProject = true;
           setBackendState('loaded');

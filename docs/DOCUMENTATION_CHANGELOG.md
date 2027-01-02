@@ -1,5 +1,11 @@
 # Documentation Change Log and Update Policy
 
+## 2027-01-02 — Reconcile missing student sets during cloud restore
+
+- For matching institution names, merge student sets missing from the cloud snapshot from the saved browser copy, including their metadata, before backup validation.
+- Persist the merged canonical snapshot after a successful restore; preserve local fallback if it still fails.
+- Update the student-reference compatibility addendum in SRS, SDD, and architecture; keep parity at 75% until the affected cloud restore is confirmed.
+
 ## 2027-01-02 — Expand legacy student-set backup compatibility
 
 - Recognize singular and plural student-set aliases and unwrap common object or one-item-list reference shapes.
