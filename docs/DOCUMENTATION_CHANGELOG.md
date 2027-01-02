@@ -1,5 +1,11 @@
 # Documentation Change Log and Update Policy
 
+## 2027-01-02 — Support the teacher max-span one-day exception
+
+- Import/export FET `Allow_One_Day_Exception_Plus_One` and preserve it in the constraints CSV and project backup.
+- Apply the single extra-period allowance in solver scoring, full schedule and locked-placement validation, backup restore, and manual moves.
+- Updated SRS, SDD, architecture, and parity tracker; estimated parity moves to 77% pending broader native FET round-trip evidence.
+
 ## 2027-01-02 — Repair and verify cloud student-set restore
 
 - Normalize legacy student-set aliases and hidden Unicode/whitespace before matching references.

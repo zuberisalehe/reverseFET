@@ -1,7 +1,7 @@
 # System Architecture
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Architecture document version:** 0.74
+**Architecture document version:** 0.75
 **Last updated:** 2027-01-02
 
 ## Database state and initial project persistence (0.57)
@@ -75,6 +75,10 @@ The restore adapter now migrates legacy activity aliases and scalar types before
 The restore boundary recognizes singular/plural student-set activity aliases and unwraps common name-bearing objects and one-item arrays. Reference matching uses NFKC normalization, strips Unicode format marks, collapses whitespace, and compares case-insensitively. Before validating a cloud snapshot, `initializeBackendSync` collects student-set names referenced by activities and student constraints, then merges only missing references found in the browser roster plus any missing hierarchy parents and their metadata. A valid restore queues the canonical merged snapshot for cloud persistence. The importer still rejects ambiguous or unmatched references with the activity ID and value; the fallback path preserves browser state if restore fails.
 
 The deployed UI confirmed that the affected project restored through Neon and that the repaired project snapshot was saved.
+
+## Teacher maximum-span exception (0.75)
+
+The FET adapter maps `Allow_One_Day_Exception_Plus_One` into `Teachers max span` rule metadata and writes it back on export. `dailySpanExcess` applies at most one period of exception across the teacher's days and is shared by candidate scoring, full-schedule checks, FET locked-placement validation, project-backup validation, and manual timetable moves. Constraints CSV uses `allow_one_day_exception_plus_one`; backup snapshots carry the boolean in the existing rule spec.
 
 ## Cloud persistence addendum (0.51)
 

@@ -1,9 +1,13 @@
 # Software Requirements Specification (SRS)
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Document version:** 0.74
+**Document version:** 0.75
 **Status:** Current implementation baseline  
 **Last updated:** 2027-01-02
+
+## FET teacher daily-span exception addendum (0.75)
+
+The application shall import, solve, validate, back up, and export the FET teacher maximum-span-per-day `Allow_One_Day_Exception_Plus_One` option. It shall allow one teacher day to exceed the configured span by one period and reject additional overages. The constraints CSV template shall preserve the option. Existing teacher span rules default to false, and the option is not accepted for student-set span rules.
 
 ## Legacy student-set backup compatibility addendum (0.74)
 

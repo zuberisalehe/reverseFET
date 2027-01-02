@@ -1,8 +1,8 @@
 # FET 7.14.2 Parity Tracker
 
 **Snapshot date:** 2027-01-02
-**Current estimated parity:** **76%**
-**Previous estimate:** 75% (99% was an earlier overestimate of full FET compatibility)
+**Current estimated parity:** **77%**
+**Previous estimate:** 76% (99% was an earlier overestimate of full FET compatibility)
 
 **Solver improvement note:** Complete schedules now receive a bounded local-polish pass over unlocked activities. It preserves the app's modeled hard rules and keeps only moves that lower ATC's modeled soft-penalty estimate. This does not change the 71% planning estimate: it neither expands FET constraint coverage nor demonstrates equivalent optimization quality.
 
@@ -24,6 +24,8 @@
 
 **Project restore note:** The reported cloud project restored after normalizing student-set references and reconciling referenced roster entries from the browser copy. The deployed UI confirmed Neon connected and the repaired project saved. The weighted estimate rises to 76%; solver coverage and native FET round-trip gaps remain unchanged.
 
+**Teacher span exception note:** FET's teacher daily maximum-span exception is imported, enforced across solver, validation, backup and move paths, preserved in CSV, and exported as its FET XML boolean. The interchange component rises to 82%; the total estimate is 77% while native round-trip and other constraint gaps remain.
+
 ## How the percentage is estimated
 
 The percentage is a planning estimate, not a compatibility certificate. It is a weighted score over user-visible areas needed to replace FET for common timetable work. Each area is rated against FET 7.14.2, then multiplied by its weight. The estimate must be revised when a capability is implemented and verified, or when a gap is discovered.
@@ -32,10 +34,10 @@ The percentage is a planning estimate, not a compatibility certificate. It is a 
 |---|---:|---:|---:|---|
 | Input model and data-entry modules | 20% | 79% | 15.8 | Common institution, resource, nested student-set, activity, and many constraint inputs are implemented, now including selected-activity minimum-days, interval maximum building changes, and minimum building gaps. FET has additional activity shapes and constraint scopes that the app does not represent. |
 | Solver and constraint behavior | 30% | 65% | 19.5 | The browser solver models selected-activity minimum-days spacing, daily interval maximum building changes, and minimum gaps between building changes alongside its existing subset. It does not implement the full set of FET constraints or establish equivalent solve quality and performance on large projects. |
-| FET 7.14.2 project interchange | 25% | 78% | 19.5 | Selected-activity minimum-days and building-change rules retain their activity IDs, bounds, and minimums; both activity-specific preferred-time list tags now survive import/export. Small-project native round-trip evidence does not yet cover all supported constraints; browser reimport of a native-saved project containing newer building rules remains unverified. |
+| FET 7.14.2 project interchange | 25% | 82% | 20.5 | Selected-activity minimum-days and building-change rules retain their activity IDs, bounds, and minimums; both activity-specific preferred-time list tags and teacher maximum-span exception now survive import/export. Small-project native round-trip evidence does not yet cover all supported constraints; browser reimport of a native-saved project containing newer building rules remains unverified. |
 | Manual timetable review and outputs | 15% | 85% | 12.75 | Grid review, move/lock, CSV, `.fet`, and printable timetable outputs are implemented. Compatibility and behavior across broader FET data remain to be exercised. |
 | Backend and operational readiness | 10% | 85% | 8.5 | Neon health/login, repaired cloud restore, automatic save confirmation, Git connection, and local H2 persistence have browser evidence. Broader persistence and operational checks remain open. |
-| **Total** | **100%** |  | **76.05% → 76%** | Planning estimate rounded to the nearest whole percent. It is not a compatibility certificate or a solver benchmark. |
+| **Total** | **100%** |  | **77.05% → 77%** | Planning estimate rounded to the nearest whole percent. It is not a compatibility certificate or a solver benchmark. |
 
 ## Constraint support snapshot
 
@@ -73,6 +75,7 @@ The app currently models the following FET constraint families, with the stated 
 - Same-start groups as shared day/hour requirements across their member activities.
 - Same-starting-day and same-starting-hour groups.
 - Teacher and student-set maximum daily span, minimum days per week, and student-set minimum hours per day.
+- Teacher maximum daily span with FET's optional single-day `+1` exception; student-set maximum span remains without this teacher-only option.
 - Teacher and student-set maximum room changes per day or week and same-room-if-consecutive activity groups. Global FET teacher/student room-change constraints are expanded to the imported resource roster.
 - Room-to-building assignments plus teacher and student-set maximum building changes per day or week. Building-change rules count a transition between consecutive scheduled activities when their room building names differ; rooms without a building use the empty building value. Global FET teacher/student building-change constraints are expanded to the imported resource roster.
 - Teacher and student-set maximum building changes within a daily hour interval, including global FET forms expanded to per-resource rules. Real-day interval variants are not mapped because the app does not model paired morning/afternoon FET pseudo-days.
@@ -102,6 +105,7 @@ The downloaded university FET sample still cannot be imported as a whole because
 | 2027-01-02 | Added teacher/student-set minimum gaps between building changes with solver, backup, move, CSV, and FET XML support. | 74% |
 | 2027-01-02 | Preserved the legacy activity preferred starting-times list type through FET XML and constraints CSV. | 75% |
 | 2027-01-02 | Repaired Activity 201's student-set reference from the saved browser roster; the deployed UI confirmed Neon connected and the repaired project saved. | 76% |
+| 2027-01-02 | Added FET teacher maximum-span one-day-plus-one exception through solver, backup, CSV, validation, and XML adapters. | 77% |
 
 | Date | Change | Parity estimate |
 |---|---|---:|
