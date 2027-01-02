@@ -3,7 +3,7 @@
 ## 2027-01-03 — Accept FET 7.14.x imports and validate fixture shape
 
 - Accept FET 7.14.x project versions and retain the source version in import history; keep generated XML at FET 7.14.2.
-- Add `tools/validate_fet_fixture.ps1`; it passed on the downloaded 7.14.0 university fixture with 28 activities, six multi-resource activities, 38 active constraints, and 24 active constraint types named in the importer allowlist.
+- Add `tools/validate_fet_fixture.ps1`; it passed on the downloaded 7.14.0 university fixture with 28 activities, six multi-resource activities, 38 active constraints, and 24 active constraint types named in both the importer allowlist and adapter code.
 - Browser import, solve, output round-trip, and native FET verification of this fixture remain open; keep parity at 92%.
 - Update the SRS, SDD, architecture, and parity tracker.
 

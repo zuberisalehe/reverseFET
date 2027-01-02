@@ -6,7 +6,7 @@
 
 ## FET 7.14 patch-version import boundary (0.78)
 
-The FET adapter accepts `7.14.x` project roots and records the actual source version, while export remains fixed to 7.14.2. A PowerShell fixture validator independently checks the XML structure and names referenced by activities, active constraints, and time slots against the app's static constraint-type allowlist. Passing this check only establishes fixture shape and type-name coverage; browser import, solving, output round-trip, and native FET acceptance require separate evidence.
+The FET adapter accepts `7.14.x` project roots and records the actual source version, while export remains fixed to 7.14.2. A PowerShell fixture validator independently checks the XML structure and names referenced by activities, active constraints, and time slots against both the app's static constraint-type allowlist and importer source. Passing this check only establishes fixture shape and type-name presence; browser import, solving, output round-trip, and native FET acceptance require separate evidence.
 
 ## Multi-resource activity model (0.77)
 

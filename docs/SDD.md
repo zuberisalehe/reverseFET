@@ -6,7 +6,7 @@
 
 ## FET 7.14 patch-version compatibility (0.78)
 
-`importFetProject` accepts a root version matching `7.14.<patch>` and retains that source version in the activity log. `buildFetXML` continues to emit version `7.14.2`, which is the app's export target. `tools/validate_fet_fixture.ps1` parses a supplied 7.14.x fixture and checks required sections, unique roster names and activity IDs, activity cardinality/references, active constraint activity/time references, and whether every active constraint type is named in the importer's support set. This is static fixture validation; it does not call `importFetProject`, execute the solver, or establish native-FET acceptance.
+`importFetProject` accepts a root version matching `7.14.<patch>` and retains that source version in the activity log. `buildFetXML` continues to emit version `7.14.2`, which is the app's export target. `tools/validate_fet_fixture.ps1` parses a supplied 7.14.x fixture and checks required sections, unique roster names and activity IDs, activity cardinality/references, active constraint activity/time references, and whether every active constraint type is named both in the importer support set and the importer source. This is static fixture validation; it does not call `importFetProject`, execute the solver, or establish native-FET acceptance.
 
 ## Multi-resource activity representation (0.77)
 

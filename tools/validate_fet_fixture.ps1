@@ -69,6 +69,10 @@ foreach ($activity in $activities) {
 $appSource = Get-Content -LiteralPath $appFile -Raw
 $supportedMatch = [regex]::Match($appSource, 'const supported = new Set\(\[(.*?)\]\);', [System.Text.RegularExpressions.RegexOptions]::Singleline)
 if (-not $supportedMatch.Success) { throw 'Could not find the FET constraint support list in the app.' }
+$importStart = $appSource.IndexOf('function importFetProject(')
+$backupStart = $appSource.IndexOf('function importProjectBackup(')
+if ($importStart -lt 0 -or $backupStart -le $importStart) { throw 'Could not isolate the FET project importer in the app.' }
+$importSource = $appSource.Substring($importStart, $backupStart - $importStart)
 $supportedTypes = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
 foreach ($match in [regex]::Matches($supportedMatch.Groups[1].Value, "'([^']+)'")) { [void]$supportedTypes.Add($match.Groups[1].Value) }
 $activeTypes = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
@@ -97,12 +101,14 @@ foreach ($listName in @('Time_Constraints_List', 'Space_Constraints_List')) {
 }
 $unsupportedTypes = @($activeTypes | Where-Object { -not $supportedTypes.Contains($_) } | Sort-Object)
 if ($unsupportedTypes.Count) { throw "Active constraint types not recognized by the app: $($unsupportedTypes -join ', ')" }
+$unmappedTypes = @($activeTypes | Where-Object { -not $importSource.Contains($_) } | Sort-Object)
+if ($unmappedTypes.Count) { throw "Active constraint types missing from the importer adapter: $($unmappedTypes -join ', ')" }
 
 Write-Output 'FET fixture validation passed.'
 Write-Output "  FET source version: $($fet.fet.GetAttribute('version')); app export target remains 7.14.2"
 Write-Output "  Activities: $($activities.Count)"
 Write-Output "  Multi-teacher activities: $multiTeacher"
 Write-Output "  Multi-student-set activities: $multiStudent"
-Write-Output "  Active constraint types: $($activeTypes.Count) (all named in the app support list)"
+Write-Output "  Active constraint types: $($activeTypes.Count) (all named in support list and importer adapter)"
 Write-Output "  Active constraints: $($activeConstraints.Count)"
 Write-Output '  This validates XML structure, roster/activity references, IDs, time names, and type-name coverage; it does not execute browser import or solving.'
