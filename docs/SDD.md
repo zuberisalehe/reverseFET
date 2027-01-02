@@ -1,8 +1,8 @@
 # Software Design Description (SDD)
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Document version:** 0.66
-**Last updated:** 2026-12-31
+**Document version:** 0.67
+**Last updated:** 2027-01-02
 
 ## Database status and empty-project bootstrap (0.57)
 
@@ -70,6 +70,10 @@ The complete-search fallback computes a stable state key from sorted `(activityI
 ## Daily building-change intervals (0.66)
 
 Building-change rules may carry `{hStart, hEnd, xmlType}`. `buildingChangesExcess` filters each day's teacher or hierarchy-aware student activity sequence to activities whose start hour is in `[hStart, hEnd)`, then counts building transitions. Candidate score deltas, full schedule checks, backup validation, and move validation all pass the same interval. The XML adapter recognizes FET's teacher(s)/students-set interval tags and expands global scopes into per-resource rules; export writes the canonical per-resource FET form. Constraints CSV reuses `start_hour`, `end_hour`, and `xml_type`. FET real-day interval rules are rejected because no AM/PM day-pair model exists.
+
+## Minimum gaps between building changes (0.67)
+
+`minBuildingGapsExcess` sorts each target's same-day activities and, for each adjacent pair in different buildings, adds the deficit between required gaps and actual free periods. Incremental solver scoring uses the change in this deficit; a 100% rule blocks the candidate. Full schedule validation, FET import with locked placements, backup validation, and manual grid moves use the same evaluator. Global teacher/student XML forms expand to the current teacher or student leaf-set roster. Export canonicalizes them to teacher or student-set rules.
 
 ## Cloud persistence addendum (0.51)
 
@@ -319,5 +323,6 @@ When editing the app, inspect and update all relevant areas:
 | 0.64 | 2026-12-31 | Documented selected-activity minimum-days constraint modeling and adapters. |
 | 0.65 | 2026-12-31 | Documented exact FET consecutive-pair XML type preservation and inactive grouped-rule checking. |
 | 0.66 | 2026-12-31 | Documented interval-scoped maximum building-change rules and their FET adapters. |
+| 0.67 | 2027-01-02 | Documented minimum free periods required between building transitions. |
 
 Related documents: [SRS](SRS.md), [System Architecture](SYSTEM_ARCHITECTURE.md), [FET Parity Tracker](FET_PARITY_TRACKER.md), [Documentation Change Log](DOCUMENTATION_CHANGELOG.md).

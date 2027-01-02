@@ -1,7 +1,7 @@
 # FET 7.14.2 Parity Tracker
 
-**Snapshot date:** 2026-12-31  
-**Current estimated parity:** **73%**
+**Snapshot date:** 2027-01-02
+**Current estimated parity:** **74%**
 **Previous estimate:** 99% (prior estimate overstated full FET compatibility)
 
 **Solver improvement note:** Complete schedules now receive a bounded local-polish pass over unlocked activities. It preserves the app's modeled hard rules and keeps only moves that lower ATC's modeled soft-penalty estimate. This does not change the 71% planning estimate: it neither expands FET constraint coverage nor demonstrates equivalent optimization quality.
@@ -18,18 +18,20 @@
 
 **Building-interval note:** Teacher/student-set maximum building changes can now target a daily hour interval. FET global scopes expand to the resource roster; interval boundaries and supported XML types round-trip through constraints CSV and XML. The estimate rises to 73%; FET real-day intervals still require a morning/afternoon day-pair model.
 
+**Minimum-building-gap note:** Teacher/student-set minimum gap rules now count the free periods between consecutive same-day activities when they change buildings. Global XML variants expand to each teacher or leaf student set, and solver, backup, move, CSV, and XML paths share the rule. The total estimate is now 74%; real-day building constraints and native FET round-trip validation remain open.
+
 ## How the percentage is estimated
 
 The percentage is a planning estimate, not a compatibility certificate. It is a weighted score over user-visible areas needed to replace FET for common timetable work. Each area is rated against FET 7.14.2, then multiplied by its weight. The estimate must be revised when a capability is implemented and verified, or when a gap is discovered.
 
 | Area | Weight | Current completion estimate | Weighted points | Evidence / limit |
 |---|---:|---:|---:|---|
-| Input model and data-entry modules | 20% | 78% | 15.6 | Common institution, resource, nested student-set, activity, and many constraint inputs are implemented, now including selected-activity minimum-days and interval building-change rules. FET has additional activity shapes and constraint scopes that the app does not represent. |
-| Solver and constraint behavior | 30% | 63% | 18.9 | The browser solver models selected-activity minimum-days spacing and daily interval building-change limits alongside its existing constraint subset. It does not implement the full set of FET constraints or establish equivalent solve quality and performance on large projects. |
-| FET 7.14.2 project interchange | 25% | 73% | 18.25 | Selected-activity minimum-days rules and interval building-change rules retain IDs/bounds and relevant options in FET import/export. Small-project native round-trip evidence does not yet cover all supported constraints; browser reimport of a native-saved project containing newer building rules remains unverified. |
+| Input model and data-entry modules | 20% | 79% | 15.8 | Common institution, resource, nested student-set, activity, and many constraint inputs are implemented, now including selected-activity minimum-days, interval maximum building changes, and minimum building gaps. FET has additional activity shapes and constraint scopes that the app does not represent. |
+| Solver and constraint behavior | 30% | 65% | 19.5 | The browser solver models selected-activity minimum-days spacing, daily interval maximum building changes, and minimum gaps between building changes alongside its existing subset. It does not implement the full set of FET constraints or establish equivalent solve quality and performance on large projects. |
+| FET 7.14.2 project interchange | 25% | 74% | 18.5 | Selected-activity minimum-days and building-change rules retain their activity IDs, bounds, and minimums in FET import/export. Small-project native round-trip evidence does not yet cover all supported constraints; browser reimport of a native-saved project containing newer building rules remains unverified. |
 | Manual timetable review and outputs | 15% | 85% | 12.75 | Grid review, move/lock, CSV, `.fet`, and printable timetable outputs are implemented. Compatibility and behavior across broader FET data remain to be exercised. |
 | Backend and operational readiness | 10% | 75% | 7.5 | Neon health/login and Git connection are verified, and local H2 persistence has browser evidence. A real cloud project save/restore round-trip and broader operational checks remain open. |
-| **Total** | **100%** |  | **73.00% → 73%** | Planning estimate rounded to the nearest whole percent. It is not a compatibility certificate or a solver benchmark. |
+| **Total** | **100%** |  | **74.05% → 74%** | Planning estimate rounded to the nearest whole percent. It is not a compatibility certificate or a solver benchmark. |
 
 ## Constraint support snapshot
 
@@ -70,6 +72,7 @@ The app currently models the following FET constraint families, with the stated 
 - Teacher and student-set maximum room changes per day or week and same-room-if-consecutive activity groups. Global FET teacher/student room-change constraints are expanded to the imported resource roster.
 - Room-to-building assignments plus teacher and student-set maximum building changes per day or week. Building-change rules count a transition between consecutive scheduled activities when their room building names differ; rooms without a building use the empty building value. Global FET teacher/student building-change constraints are expanded to the imported resource roster.
 - Teacher and student-set maximum building changes within a daily hour interval, including global FET forms expanded to per-resource rules. Real-day interval variants are not mapped because the app does not model paired morning/afternoon FET pseudo-days.
+- Teacher and student-set minimum gaps between building changes, including global FET forms expanded to per-resource rules. Gaps count empty periods between successive same-day classes when the building changes.
 - Room capacities are imported/exported through FET room records and enforced by solver candidate generation.
 - Activity groups can cap the number of distinct rooms their members occupy.
 
@@ -92,6 +95,7 @@ The downloaded university FET sample still cannot be imported as a whole because
 | 2026-12-31 | Added selected-activity minimum-days scope with solver, manual move, backup, CSV, and `.fet` support; kept the native round-trip limitation. | 72% |
 | 2026-12-31 | Preserved the `ConstraintTwoActivitiesConsecutive` XML type through `.fet` and constraints CSV, and fixed inactive grouped-rule validation. | 72% |
 | 2026-12-31 | Added teacher/student-set maximum building changes per daily hour interval across solver and FET/CSV adapters. | 73% |
+| 2027-01-02 | Added teacher/student-set minimum gaps between building changes with solver, backup, move, CSV, and FET XML support. | 74% |
 
 | Date | Change | Parity estimate |
 |---|---|---:|

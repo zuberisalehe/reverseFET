@@ -1,5 +1,11 @@
 # Documentation Change Log and Update Policy
 
+## 2027-01-02 — Add minimum gaps between building changes
+
+- Add teacher and student-set rules with global FET import expansion and per-resource FET export.
+- Apply the minimum free-period distance in solver scoring, compulsory checks, backup validation, and manual grid moves.
+- Keep CSV and `.fet` project paths aligned and update SRS, SDD, architecture, and parity estimate from 73% to 74%.
+
 ## 2026-12-31 — Add interval-scoped building-change rules
 
 - Import and export FET teacher and student-set maximum building changes per day in an hour interval, including expanded global scopes.

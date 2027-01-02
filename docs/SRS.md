@@ -1,9 +1,9 @@
 # Software Requirements Specification (SRS)
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Document version:** 0.66
+**Document version:** 0.67
 **Status:** Current implementation baseline  
-**Last updated:** 2026-12-31
+**Last updated:** 2027-01-02
 
 ## Database connection and first-save addendum (0.57)
 
@@ -40,6 +40,10 @@ Minimum-days-between-activities constraints can target an explicit group of acti
 ## Building-change interval addendum (0.66)
 
 Teacher and student-set maximum building-change constraints can be scoped to a daily hour interval. FET import expands global teacher/student forms to individual resources; interval bounds and the specific FET XML type survive CSV, backups, and XML export. The solver, locked timetable validation, and manual moves count room-building transitions among activities in the selected interval. Real-day intervals spanning FET morning/afternoon pseudo-days remain unsupported because the project calendar has no half-day pairing model.
+
+## Minimum gaps between building changes (0.67)
+
+Teacher and student-set rules can require a minimum number of free periods between two consecutive same-day activities assigned to different buildings. Global FET forms expand to teachers or leaf student sets. The solver applies weighted penalties and compulsory blocking; backup, imported timetable, and manual grid-move checks use the same transition evaluator. CSV and `.fet` export preserve the minimum and target.
 
 ## Cloud persistence addendum (0.51)
 
@@ -271,5 +275,6 @@ The app does not currently support every FET activity, time, space, or student c
 | 0.64 | 2026-12-31 | Added selected-activity minimum-days rules with same-day consecutive behavior across solver, editor, backup, CSV, and FET XML. |
 | 0.65 | 2026-12-31 | Preserved FET `ConstraintTwoActivitiesConsecutive` as a distinct XML type through CSV and FET import/export, and ignored inactive grouped rules during locked-placement validation. |
 | 0.66 | 2026-12-31 | Added per-day hour-interval maximum building changes for teachers and student sets across FET XML, CSV, backup, solver, and timetable checks. |
+| 0.67 | 2027-01-02 | Added minimum gaps between building changes for teachers and student sets through solver and FET/CSV adapters. |
 
 Related documents: [Software Design Description](SDD.md), [System Architecture](SYSTEM_ARCHITECTURE.md), [FET Parity Tracker](FET_PARITY_TRACKER.md), [Documentation Change Log](DOCUMENTATION_CHANGELOG.md).

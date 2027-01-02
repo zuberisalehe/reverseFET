@@ -1,8 +1,8 @@
 # System Architecture
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Architecture document version:** 0.66
-**Last updated:** 2026-12-31
+**Architecture document version:** 0.67
+**Last updated:** 2027-01-02
 
 ## Database state and initial project persistence (0.57)
 
@@ -57,6 +57,10 @@ The domain model now represents FET minimum-days spacing on an explicit activity
 ## Interval-scoped building changes (0.66)
 
 The constraint adapter maps FET daily interval building-change rules to the existing teacher/student-set building-change categories with an hour-bound specification. Global FET rules expand to known resources; scoped XML aliases normalize to per-resource types for reliable export. Solver and validation paths filter activity starts to the selected hour interval before counting transitions. The model intentionally does not reinterpret real-day interval rules until the calendar can identify morning/afternoon day pairs.
+
+## Minimum gaps between building changes (0.67)
+
+The rule evaluator groups each affected teacher or student set's classes by day, orders them by start hour, and measures empty periods only when successive classes use different building values. Weighted deficits feed candidate scoring; compulsory deficits reject a candidate and are checked again for complete schedules, imports, backups, and manual moves. Global FET teacher/student variants expand to available resources and export through specific teacher/student-set FET constraints.
 
 ## Cloud persistence addendum (0.51)
 
@@ -331,5 +335,6 @@ Two student sets conflict when they are equal or one is an ancestor of the other
 | 0.64 | 2026-12-31 | Added selected-activity minimum-days rules through the solver, validation, and interchange adapters. |
 | 0.65 | 2026-12-31 | Added exact FET consecutive-pair XML tag preservation through constraints CSV and XML adapters. |
 | 0.66 | 2026-12-31 | Added interval-scoped building-change evaluation and FET XML/CSV adapters. |
+| 0.67 | 2027-01-02 | Added minimum gaps between building-change transitions to solver and interchange layers. |
 
 Related documents: [SRS](SRS.md), [SDD](SDD.md), [FET Parity Tracker](FET_PARITY_TRACKER.md), [Documentation Change Log](DOCUMENTATION_CHANGELOG.md).
