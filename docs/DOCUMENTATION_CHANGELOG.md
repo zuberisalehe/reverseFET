@@ -1,5 +1,11 @@
 # Documentation Change Log and Update Policy
 
+## 2027-01-03 — Record multi-resource activity gap
+
+- Inspect the full university FET sample and identify six activities with multiple teacher and/or student-set nodes rejected by the importer.
+- Update SRS, SDD, system architecture diagram, and parity tracker with the input, solver, UI, CSV, backup, and XML impact.
+- Recalculate the evidence-based planning estimate from 95% to 90%; native FET/backend verification remains unavailable in this PC session.
+
 ## 2027-01-03 — Add real-day interval building-change constraints
 
 - Extend teacher and student-set building-change limits to hour intervals across paired Mornings-Afternoons days.

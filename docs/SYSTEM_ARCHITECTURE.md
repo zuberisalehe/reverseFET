@@ -1,8 +1,23 @@
 # System Architecture
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Architecture document version:** 0.75
-**Last updated:** 2027-01-02
+**Architecture document version:** 0.76
+**Last updated:** 2027-01-03
+
+## Multi-resource activity model gap (0.76)
+
+The current activity model uses scalar teacher and student-set names. FET's repeated resource child elements require a list-based model. Every consumer must use set-aware helpers so overlap, room capacity, availability, constraints, solver placement, UI editing, exports, and persisted backups agree. Import currently rejects these shapes, so the architectural compatibility boundary and parity estimate are documented as incomplete until this end-to-end path is implemented and verified against a native FET save.
+
+```mermaid
+flowchart LR
+  FET[Repeated Teacher / Students XML nodes] --> Importer
+  Importer -->|current: rejects multiple values| Scalar[Activity has one teacher and one student set]
+  Scalar --> Solver[Clash checks and solver]
+  Scalar --> Output[Grid, CSV, backup, and FET export]
+  Importer -. required list-based adapter .-> Lists[Activity resource lists]
+  Lists -. set-aware conflict and constraint evaluation .-> Solver
+  Lists -. repeated nodes and list-capable UI .-> Output
+```
 
 ## Database state and initial project persistence (0.57)
 
