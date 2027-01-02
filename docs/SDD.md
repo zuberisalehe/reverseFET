@@ -1,7 +1,7 @@
 # Software Design Description (SDD)
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Document version:** 0.61
+**Document version:** 0.62
 **Last updated:** 2026-12-31
 
 ## Database status and empty-project bootstrap (0.57)
@@ -52,6 +52,10 @@ sequenceDiagram
 ## Unavailability boundary normalization (0.61)
 
 During backup import, the three unavailable-time categories accept omitted `hStart` and `hEnd` as compact boundary notation. The importer copies the rule spec, fills those values with `0` and `nextResources.hours.length`, validates the normalized copy, and stores it in the imported project. Explicit malformed boundaries remain rejected. This matches existing solver, XML export, and editor behavior for rules that start at the first period or end after the last period.
+
+## CSP dead-state cache (0.62)
+
+The complete-search fallback computes a stable state key from sorted `(activityId, day, hour, room)` assignments. It checks a per-run `Set` before domain recomputation and records states with no legal domain, invalid terminal schedules, or exhausted candidate branches. The set is cleared at 60,000 entries to bound memory use. It resets in `startSolver`; a cache hit only skips a previously exhausted state and cannot prune a newly unexplored placement.
 
 ## Cloud persistence addendum (0.51)
 
@@ -296,5 +300,6 @@ When editing the app, inspect and update all relevant areas:
 | 0.59 | 2026-12-31 | Documented local-first persistence and clear fallback status when cloud or browser writes fail. |
 | 0.60 | 2026-12-31 | Documented authenticated project-read retry, error feedback, and browser fallback without clearing local data. |
 | 0.61 | 2026-12-31 | Documented canonicalization of omitted unavailable-time range boundaries during project import. |
+| 0.62 | 2026-12-31 | Documented bounded memoization of failed CSP search states. |
 
 Related documents: [SRS](SRS.md), [System Architecture](SYSTEM_ARCHITECTURE.md), [FET Parity Tracker](FET_PARITY_TRACKER.md), [Documentation Change Log](DOCUMENTATION_CHANGELOG.md).

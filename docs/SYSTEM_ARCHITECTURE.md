@@ -1,7 +1,7 @@
 # System Architecture
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Architecture document version:** 0.61
+**Architecture document version:** 0.62
 **Last updated:** 2026-12-31
 
 ## Database state and initial project persistence (0.57)
@@ -41,6 +41,10 @@ Reads carry same-origin session credentials and retry one time for network and g
 ## Unavailability rule import normalization (0.61)
 
 The project-backup adapter canonicalizes sparse unavailable-time specs at the storage boundary: missing start means the first period, and missing end means after the final period. It validates and stores the canonical range before the solver and timetable checks consume the data, preserving existing full-day and partial-day rule semantics.
+
+## Bounded solver dead-state cache (0.62)
+
+The recursive CSP fallback maintains a per-run cache keyed by canonical activity placements. It reuses only proven failed states, resets before each solve, and clears at a fixed capacity to cap memory. This reduces repeated search work without changing the constraint model or claiming a benchmark improvement; parity scoring remains unchanged until solve-quality and performance are measured on representative FET projects.
 
 ## Cloud persistence addendum (0.51)
 
@@ -310,5 +314,6 @@ Two student sets conflict when they are equal or one is an ancestor of the other
 | 0.59 | 2026-12-31 | Added explicit local-first persistence and fallback state when Neon writes fail. |
 | 0.60 | 2026-12-31 | Added resilient shared-project reads and local fallback when Neon load fails. |
 | 0.61 | 2026-12-31 | Canonicalized omitted start/end periods in imported unavailability constraints. |
+| 0.62 | 2026-12-31 | Added bounded per-solve memoization of CSP dead-end states. |
 
 Related documents: [SRS](SRS.md), [SDD](SDD.md), [FET Parity Tracker](FET_PARITY_TRACKER.md), [Documentation Change Log](DOCUMENTATION_CHANGELOG.md).

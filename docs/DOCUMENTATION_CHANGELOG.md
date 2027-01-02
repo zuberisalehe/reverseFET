@@ -1,5 +1,11 @@
 # Documentation Change Log and Update Policy
 
+## 2026-12-31 — Reuse failed solver states
+
+- Add a bounded per-solve cache to skip CSP fallback states that have already been exhausted.
+- Reset it for every generation run and cap memory by clearing at 60,000 entries.
+- Keep parity estimates unchanged until representative timing and solve-quality comparisons are available; update the SRS, SDD, and architecture.
+
 ## 2026-12-31 — Unavailability-rule load compatibility
 
 - Normalize omitted start/end periods in teacher, student, and room unavailable-time project rules to the calendar boundaries.

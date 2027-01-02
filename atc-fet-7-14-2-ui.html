@@ -1610,6 +1610,7 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
     let solverResult = [];
     let solverSearch = null;
     let solverDomains = new Map();
+    let solverDeadStates = new Set();
     let solverBest = [];
     let solverNodes = 0;
     let solverTimer = null;
@@ -1849,6 +1850,16 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
       return remaining.reduce((n, other) => n + (other.id !== act.id && (other.te === act.te || studentSetsOverlap(other.st, act.st) || (other.su === act.su && C['Min days between'].some(rule => rule[0] === act.su && rule[3]))) ? 1 : 0), 0);
     }
 
+    function solverStateKey(placed) {
+      const assignments = placed.map(lesson => [lesson.id,lesson.d,lesson.h,lesson.r]).sort((a,b) => a[0]-b[0]);
+      return JSON.stringify(assignments);
+    }
+
+    function rememberSolverDeadState(key) {
+      if (solverDeadStates.size >= 60000) solverDeadStates.clear();
+      solverDeadStates.add(key);
+    }
+
     function solverModeledSoftPenalty(schedule) {
       const prior = [];
       let total = 0;
@@ -1907,7 +1918,13 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
 
     function* searchTimetable(placed, remaining) {
       if (placed.length > solverBest.length) solverBest = placed.map(lesson => ({...lesson}));
-      if (!remaining.length) return solverScheduleHardValid(placed) ? placed : null;
+      const stateKey = solverStateKey(placed);
+      if (solverDeadStates.has(stateKey)) return null;
+      if (!remaining.length) {
+        if (solverScheduleHardValid(placed)) return placed;
+        rememberSolverDeadState(stateKey);
+        return null;
+      }
       let selected = null;
       let selectedDomain = null;
       let selectedDegree = -1;
@@ -1919,7 +1936,7 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
             domain.push(candidate);
           }
         }
-        if (!domain.length) return null;
+        if (!domain.length) { rememberSolverDeadState(stateKey); return null; }
         const degree = solverDegree(act, remaining);
         if (!selectedDomain || domain.length < selectedDomain.length || (domain.length === selectedDomain.length && degree > selectedDegree)) {
           selected = act;
@@ -1935,6 +1952,7 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
         const found = yield* searchTimetable([...placed, candidate.lesson], nextRemaining);
         if (found) return found;
       }
+      rememberSolverDeadState(stateKey);
       return null;
     }
 
@@ -2098,6 +2116,7 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
       solverNodes = 0;
       solverPolishMoves = 0;
       solverDomains = new Map(solverQueue.map(act => [act.id, solverDomainFor(act)]));
+      solverDeadStates = new Set();
       solverQueue.sort((a,b) => solverDomains.get(a.id).length - solverDomains.get(b.id).length || b.du - a.du || a.id - b.id);
       solverSearch = recursiveSwapSchedule(solverResult, solverQueue);
       S.p = solverBest.length;

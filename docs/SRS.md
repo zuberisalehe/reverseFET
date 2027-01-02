@@ -1,7 +1,7 @@
 # Software Requirements Specification (SRS)
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Document version:** 0.61
+**Document version:** 0.62
 **Status:** Current implementation baseline  
 **Last updated:** 2026-12-31
 
@@ -24,6 +24,10 @@ Project reads include the same-origin session and retry once after network or ga
 ## Unavailability range compatibility addendum (0.61)
 
 When loading a project backup, teacher, student-set, and room unavailability rules may omit the start or end hour to represent the beginning or end of the day. The importer normalizes omitted boundaries to the first or final period before validation and use, while still rejecting invalid day indices, reversed ranges, and out-of-calendar boundaries.
+
+## Solver dead-end reuse addendum (0.62)
+
+The CSP fallback stores a bounded set of failed partial placement states during one solve. If the search reaches the same assignment state again, it skips re-exploring that dead end. The cache resets for each generation run and does not change candidate rules, placement legality, or solver limits.
 
 ## Cloud persistence addendum (0.51)
 
@@ -250,5 +254,6 @@ The app does not currently support every FET activity, time, space, or student c
 | 0.59 | 2026-12-31 | Made browser-local persistence the immediate fallback on cloud save failure and surfaced when both storage paths fail. |
 | 0.60 | 2026-12-31 | Added local fallback and safe diagnostics when the shared Neon project cannot be loaded. |
 | 0.61 | 2026-12-31 | Normalized omitted start/end boundaries in saved unavailability rules so valid partial-day rules load correctly. |
+| 0.62 | 2026-12-31 | Added a bounded per-run cache of failed partial placement states to the CSP fallback. |
 
 Related documents: [Software Design Description](SDD.md), [System Architecture](SYSTEM_ARCHITECTURE.md), [FET Parity Tracker](FET_PARITY_TRACKER.md), [Documentation Change Log](DOCUMENTATION_CHANGELOG.md).
