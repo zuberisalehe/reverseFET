@@ -676,6 +676,7 @@
     .auth-card h1 { margin:0 0 8px; color:var(--ink); font-size:25px; }
     .auth-card p { color:var(--mut); line-height:1.5; }
     .auth-card label { display:grid; gap:7px; margin-top:20px; font-weight:650; }
+    .auth-db-status { margin:14px 0 0; padding:10px 12px; border-left:3px solid var(--act); background:var(--surface-subtle); border-radius:6px; font-size:13px; }
     .auth-card input { width:100%; min-height:44px; padding:10px 12px; border:1px solid var(--line); border-radius:9px; background:var(--surface); color:var(--ink); }
     .auth-card button { width:100%; margin-top:16px; min-height:44px; }
     .auth-error { color:var(--red) !important; min-height:20px; margin-bottom:0; }
@@ -750,6 +751,7 @@
     <div class="auth-card">
       <h1 id="authTitle">ATC Timetable Manager</h1>
       <p>Sign in to open the shared school timetable workspace.</p>
+      <p id="authDbStatus" class="auth-db-status" role="status">Checking database connection…</p>
       <form id="authForm">
         <label for="authPassword">Admin password
           <input id="authPassword" type="password" autocomplete="current-password" required>
@@ -974,9 +976,31 @@
         ['Added activity #212', 'Dr. Massawe — Software Engineering']
       ]
     };
-    const backendSync = { enabled:false, ready:false, timer:null, chain:Promise.resolve(), warned:false, database:'' };
+    const backendSync = { enabled:false, ready:false, timer:null, chain:Promise.resolve(), warned:false, database:'', state:'checking' };
     const backendApiBase = (document.querySelector('meta[name="atc-api-base"]')?.content || '').trim().replace(/\/+$/, '');
     const backendApiUrl = path => `${backendApiBase}${path}`;
+    const backendStateLabels = {
+      checking:['Checking database connection…','Inaangalia muunganisho wa database…'],
+      local:['Database is not configured; this browser is using local storage.','Database haijaunganishwa; browser hii inatumia hifadhi ya ndani.'],
+      unavailable:['Database is unavailable; browser storage remains available.','Database haipatikani; hifadhi ya browser bado inapatikana.'],
+      signIn:['Database is online. Sign in to load and save the shared project.','Database iko hewani. Ingia ili kupakia na kuhifadhi project ya pamoja.'],
+      misconfigured:['Database is online, but admin sign-in is not configured.','Database iko hewani, lakini login ya admin haijawekwa.'],
+      loading:['Connected; loading the shared project…','Imeunganishwa; inapakia project ya pamoja…'],
+      empty:['Connected; saving this browser project as the first shared project…','Imeunganishwa; inahifadhi project hii kama ya kwanza ya pamoja…'],
+      saving:['Saving project to the database…','Inahifadhi project kwenye database…'],
+      saved:['Database connected; project saved.','Database imeunganishwa; project imehifadhiwa.'],
+      loaded:['Database connected; shared project loaded.','Database imeunganishwa; project ya pamoja imepakiwa.'],
+      error:['Database request failed; browser storage is still available.','Ombi la database limeshindikana; hifadhi ya browser bado inapatikana.']
+    };
+    function setBackendState(state) {
+      backendSync.state = state;
+      const label = backendStateLabels[state] || backendStateLabels.unavailable;
+      const message = `${backendSync.database ? `${backendSync.database}: ` : ''}${label[S.lang ? 1 : 0]}`;
+      const status = $('#authDbStatus');
+      if (status) status.textContent = message;
+      const pill = $('#topbar .database-status');
+      if (pill) { pill.textContent = backendSync.database || (state === 'checking' ? 'Database…' : 'Local'); pill.title = message; }
+    }
 
     function restoreSavedProject() {
       try {
@@ -2157,7 +2181,7 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
         </div>
         <div class="top-tools">
           <label class="workspace-search"><span class="search-icon" aria-hidden="true">⌕</span><input id="workspaceSearch" type="search" placeholder="Search workspace" aria-label="Search workspace"><kbd>Ctrl K</kbd></label>
-          <div class="top-status"><span class="status-pill">${backendSync.enabled ? esc(backendSync.database) : 'Local'}</span><span class="status-pill">FET 7.14.2</span></div>
+          <div class="top-status"><span class="status-pill database-status" title="${esc(backendStateLabels[backendSync.state]?.[S.lang ? 1 : 0] || '')}">${esc(backendSync.database || (backendSync.state === 'checking' ? 'Database…' : 'Local'))}</span><span class="status-pill">FET 7.14.2</span></div>
           <button class="lang-toggle" data-a="lang" aria-label="${S.lang ? 'Switch to English' : 'Switch to Kiswahili'}">${S.lang ? 'EN' : 'SW'}</button>
           <button class="theme-toggle" data-a="theme" aria-label="Switch to ${themeLabel.toLowerCase()} mode"><span aria-hidden="true">${themeIcon}</span>${themeLabel}</button>
           <span class="top-avatar" aria-label="Arusha Technical College">ATC</span>
@@ -2903,6 +2927,7 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
     function queueBackendSave() {
       if (!backendSync.enabled || !backendSync.ready) return;
       clearTimeout(backendSync.timer);
+      setBackendState('saving');
       backendSync.timer = setTimeout(() => {
         const payload = JSON.stringify(projectBackupDocument());
         backendSync.chain = backendSync.chain.catch(() => {}).then(async () => {
@@ -2910,20 +2935,25 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
             method:'PUT', headers:{'Content-Type':'application/json'}, body:payload
           });
           if (!response.ok) throw new Error(`${backendSync.database || 'Database'} save failed (HTTP ${response.status})`);
+          setBackendState('saved');
         }).catch(error => {
           console.error(error);
+          setBackendState('error');
           if (!backendSync.warned) { backendSync.warned = true; toast(`${backendSync.database || 'Database'} save failed; browser backup is still available`, true); }
         });
       }, 450);
     }
 
     async function initializeBackendSync() {
-      if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
+      let seedBrowserProject = false;
+      if (location.protocol !== 'http:' && location.protocol !== 'https:') { setBackendState('local'); return; }
+      setBackendState('checking');
       try {
         const health = await fetch(backendApiUrl('/api/health'), {cache:'no-store'});
-        if (!health.ok) return;
+        if (!health.ok) { backendSync.database = ''; setBackendState('unavailable'); return; }
         const healthData = await health.json();
-        if (!['H2','PostgreSQL'].includes(healthData.database) || healthData.status !== 'ok') return;
+        if (!['H2','PostgreSQL'].includes(healthData.database) || healthData.status !== 'ok') { backendSync.database = ''; setBackendState('unavailable'); return; }
+        backendSync.database = healthData.provider || healthData.database;
         if (healthData.authRequired) {
           const auth = await fetch(backendApiUrl('/api/session'), {cache:'no-store'});
           const authState = await auth.json();
@@ -2932,31 +2962,39 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
             $('#authPassword').disabled = true;
             $('#authSubmit').disabled = true;
             $('#authError').textContent = 'Admin access is not configured. Set ATC_ADMIN_PASSWORD and ATC_SESSION_SECRET in Vercel project environment variables.';
+            setBackendState('misconfigured');
             return;
           }
           if (!authState.authenticated) {
             $('#authGate').hidden = false;
+            setBackendState('signIn');
             return;
           }
         }
         backendSync.enabled = true;
-        backendSync.database = healthData.provider || healthData.database;
+        setBackendState('loading');
         const saved = await fetch(backendApiUrl('/api/project'), {cache:'no-store'});
         if (saved.ok) {
           const payload = await saved.text();
           importProjectBackup(payload);
+          setBackendState('loaded');
+        } else if (saved.status === 404) {
+          seedBrowserProject = true;
+          setBackendState('empty');
         } else if (saved.status !== 404) {
           throw new Error(`${backendSync.database || 'Database'} load failed (HTTP ${saved.status})`);
         }
       } catch (error) {
         backendSync.enabled = false;
         console.warn('Backend project sync is unavailable; using browser storage.', error);
+        setBackendState('error');
         if (backendSync.database && !backendSync.warned) {
           backendSync.warned = true;
           toast(`${backendSync.database} project load failed; using browser storage`, true);
         }
       } finally {
         backendSync.ready = true;
+        if (backendSync.enabled && seedBrowserProject) queueBackendSave();
       }
     }
 

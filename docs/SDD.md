@@ -1,8 +1,41 @@
 # Software Design Description (SDD)
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Document version:** 0.56
+**Document version:** 0.57
 **Last updated:** 2026-12-31
+
+## Database status and empty-project bootstrap (0.57)
+
+`backendSync.state` drives the bilingual auth-gate status and the top-bar provider tooltip. States distinguish a healthy but signed-out Neon session from local-only, unavailable, misconfigured, loading, empty, saving, saved, loaded, and request-error conditions. `initializeBackendSync` checks health, then session, then the project snapshot. An authenticated `GET /api/project` 404 marks the database empty; its `finally` block sets `ready` and queues one debounced `PUT /api/project` from the current browser project. Normal successful reads import the saved snapshot. Save and load failures retain browser storage and show a provider-specific warning. Authentication credentials remain server-side and are not embedded in the HTML.
+
+```mermaid
+sequenceDiagram
+  participant UI as Browser UI
+  participant API as Flask API
+  participant DB as Neon PostgreSQL
+  UI->>API: GET /api/health
+  API->>DB: Check database
+  DB-->>API: Healthy
+  API-->>UI: Provider and auth required
+  UI->>API: GET /api/session
+  API-->>UI: Sign-in required or authenticated
+  opt Signed out
+    UI-->>UI: Show sign-in and Neon status
+  end
+  opt Authenticated
+    UI->>API: GET /api/project
+    alt Snapshot exists
+      API-->>UI: Project JSON
+      UI->>UI: Import shared project
+    else Snapshot absent (404)
+      API-->>UI: 404
+      UI->>API: PUT current browser project
+      API->>DB: Save initial snapshot
+      DB-->>API: Saved
+      API-->>UI: Success
+    end
+  end
+```
 
 ## Cloud persistence addendum (0.51)
 
@@ -242,5 +275,6 @@ When editing the app, inspect and update all relevant areas:
 | 0.54 | 2026-12-31 | Documented import and resource expansion of global FET room/building change limits. |
 | 0.55 | 2026-12-31 | Documented normalization of global FET teacher/student time rules into the existing per-resource model. |
 | 0.56 | 2026-12-31 | Documented decimal constraint-weight preservation and 0.1-step editing. |
+| 0.57 | 2026-12-31 | Documented database status states and initial snapshot seeding after an authenticated empty read. |
 
 Related documents: [SRS](SRS.md), [System Architecture](SYSTEM_ARCHITECTURE.md), [FET Parity Tracker](FET_PARITY_TRACKER.md), [Documentation Change Log](DOCUMENTATION_CHANGELOG.md).

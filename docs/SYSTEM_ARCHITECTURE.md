@@ -1,8 +1,30 @@
 # System Architecture
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Architecture document version:** 0.56
+**Architecture document version:** 0.57
 **Last updated:** 2026-12-31
+
+## Database state and initial project persistence (0.57)
+
+The frontend treats database health, authentication, and project existence as separate states. The health check identifies Neon, the session endpoint determines whether shared access is available, and the project endpoint either returns the saved snapshot or 404. When authenticated access sees an empty database, the UI queues a debounced initial save of the current browser project. The bilingual status message surfaces sign-in requirements and save/load outcomes; browser local storage remains the local fallback. No database password or session secret is placed in frontend assets.
+
+```mermaid
+flowchart LR
+  UI[Browser UI and local project state]
+  Status[Bilingual database status]
+  Health[Flask health and session routes]
+  Project[Flask project read/write routes]
+  Neon[(Neon PostgreSQL)]
+  Local[Browser localStorage]
+  UI -->|health then session| Health
+  Health -->|database health| Neon
+  Health --> Status
+  UI -->|authenticated read| Project
+  Project -->|snapshot or empty 404| UI
+  UI -->|first snapshot after 404| Project
+  Project -->|save/load| Neon
+  UI -->|fallback| Local
+```
 
 ## Cloud persistence addendum (0.51)
 
@@ -267,5 +289,6 @@ Two student sets conflict when they are equal or one is an ancestor of the other
 | 0.54 | 2026-12-31 | Added global room/building change constraint normalization at the FET import boundary. |
 | 0.55 | 2026-12-31 | Added global time-constraint normalization for gaps, hours, span, and workdays. |
 | 0.56 | 2026-12-31 | Added decimal weight preservation across format adapters and the UI control. |
+| 0.57 | 2026-12-31 | Added explicit database/auth status and initial snapshot bootstrap for an empty Neon database. |
 
 Related documents: [SRS](SRS.md), [SDD](SDD.md), [FET Parity Tracker](FET_PARITY_TRACKER.md), [Documentation Change Log](DOCUMENTATION_CHANGELOG.md).

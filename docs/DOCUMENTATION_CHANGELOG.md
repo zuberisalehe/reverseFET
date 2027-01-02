@@ -1,5 +1,11 @@
 # Documentation Change Log and Update Policy
 
+## 2026-12-31 — Database status and first-project bootstrap
+
+- Added bilingual feedback that distinguishes database health, admin sign-in, empty project state, and save/load outcomes.
+- When an authenticated project read finds an empty database, the UI now saves its current browser project as the first shared snapshot.
+- Updated the SRS, SDD, and architecture document with the status model and the health → session → project → first-save flow.
+
 ## 2026-12-31 — FET constraint weight precision
 
 - Changed `.fet`, constraint CSV, and backup validation to accept any finite 0–100 weight, including decimals.
