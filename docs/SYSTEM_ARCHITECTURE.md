@@ -46,7 +46,7 @@ Real-day maximum hours and gaps share the validated scope. Teacher hours sum act
 
 Student-set maximum continuous hours per real day uses the paired-mode validator and retains the `ConstraintStudentsSetMaxHoursContinuouslyRealDays` type. Solver and manual checks reuse consecutive-run evaluation per pseudo-day, which allows the midday break to interrupt a run. CSV and backup carry the XML type and real-day marker.
 
-Tag-specific maximum daily hours share the teacher/student daily-hours evaluator with an optional activity-tag filter. The FET adapter expands global teacher/student forms to per-resource rules, while the project model stores the tag and canonical XML type in the optional rule metadata. CSV and backup preserve the tag; solver, locked validation, manual moves, and export use the same filter.
+Tag-specific maximum daily and consecutive hours share the teacher/student workload evaluators with an optional activity-tag filter. The FET adapter expands global teacher/student forms to per-resource rules, while the project model stores the tag and canonical XML type in the optional rule metadata. CSV and backup preserve the tag; solver, locked validation, manual moves, and export use the same filter.
 
 ## Unavailability rule import normalization (0.61)
 
@@ -371,5 +371,6 @@ Two student sets conflict when they are equal or one is an ancestor of the other
 | 0.72 | 2027-01-03 | Added paired real-day interval building-change constraints through adapters, solver, backup, and manual validation. |
 | 0.73 | 2027-01-03 | Added student-set maximum consecutive hours per real day through FET interchange, CSV, backup, solver, and manual checks. |
 | 0.74 | 2027-01-03 | Added teacher and student-set daily maximum hours scoped to an activity tag. |
+| 0.75 | 2027-01-03 | Added teacher and student-set consecutive-hour caps scoped to an activity tag. |
 
 Related documents: [SRS](SRS.md), [SDD](SDD.md), [FET Parity Tracker](FET_PARITY_TRACKER.md), [Documentation Change Log](DOCUMENTATION_CHANGELOG.md).

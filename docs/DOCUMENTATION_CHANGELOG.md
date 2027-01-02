@@ -18,6 +18,12 @@
 - Expand global FET teacher/student forms to resource-specific rules and preserve the tag through CSV, backups, solver, manual checks, and FET XML.
 - Update requirements and architecture documents; weighted planning estimate moves to 92% pending native FET round-trip verification.
 
+## 2027-01-03 — Add activity-tag consecutive-hour limits
+
+- Add teacher and student-set maximum consecutive hours scoped to an activity tag.
+- Preserve the rule through global and individual FET XML forms, CSV, backups, solver scoring, timetable validation, and manual moves.
+- Update the SRS, SDD, architecture, and parity tracker; weighted planning estimate is 94.70%, rounded to 95%, pending native FET round-trip verification.
+
 ## 2027-01-03 — Extend real-day workload limits
 
 - Add Mornings-Afternoons teacher/student-set maximum hours and maximum gaps per real day.
