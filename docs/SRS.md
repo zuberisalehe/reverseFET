@@ -1,13 +1,13 @@
 # Software Requirements Specification (SRS)
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Document version:** 0.76
+**Document version:** 0.77
 **Status:** Current implementation baseline  
 **Last updated:** 2027-01-03
 
-## Multi-resource activity compatibility gap (0.76)
+## Multi-resource activity support and verification boundary (0.77)
 
-FET activities may contain multiple teacher references and/or multiple student-set references. The current application rejects these activity shapes during `.fet` import and cannot preserve, solve, manually move, or export them. A read-only inspection of `full-university-ingestion.fet` found six affected activities. Supporting these activities across the input model, clash checks, constraints, solver, grid, CSV, backup, and FET XML is required before claiming broad FET project parity. The parity estimate is revised to 90% pending implementation and native FET round-trip evidence.
+FET activities may contain multiple teacher references and/or multiple student-set references. The application now stores and edits multiple references, accepts pipe-separated CSV values, reads repeated FET resource nodes, writes repeated FET resource nodes, and applies set-aware overlap checks in shared clash paths. A read-only inspection of `full-university-ingestion.fet` found six affected activities. JavaScript syntax and focused resource helper checks passed; importing and solving that sample in Chrome and saving/reopening it in native FET remain acceptance requirements. The planning estimate is 92% until those checks and broader FET constraint coverage are complete.
 
 ## FET teacher daily-span exception addendum (0.75)
 

@@ -1,12 +1,12 @@
 # Software Design Description (SDD)
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Document version:** 0.76
+**Document version:** 0.77
 **Last updated:** 2027-01-03
 
-## Multi-resource activity compatibility gap (0.76)
+## Multi-resource activity representation (0.77)
 
-The current activity record stores one teacher (`te`) and one student set (`st`). The FET adapter explicitly throws when an imported activity contains more than one `<Teacher>` or `<Students>` child. Any future representation must preserve resource lists and update every resource-sensitive path: overlap/clash detection, unavailability, workload and constraint evaluation, solver candidate scoring, timetable rendering/moves, CSV, project backups, and repeated FET XML child elements. Until that is implemented and round-trip verified, multi-resource projects must be reported as unsupported rather than partially imported.
+The activity record keeps backward-compatible text fields `te` and `st`; multiple references use the display/CSV separator ` | `. `resourceRefs` parses that representation, `teacherSetsOverlap` checks shared teacher names, and `studentSetsOverlap` compares all names through the student hierarchy. FET import joins repeated resource children, while export emits one XML child per reference. Capacity checks count the union of distinct student leaves. CSV import/export and the inline activity editor preserve reference sets. Solver clash, availability, and modeled workload/teacher constraint paths use the shared helpers. Full FET sample import, solve, timetable export, and native FET round-trip still require end-to-end verification; remaining paths that assume one resource must be audited before claiming complete compatibility.
 
 ## Teacher maximum-span exception (0.75)
 

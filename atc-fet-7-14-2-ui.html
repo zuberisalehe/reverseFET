@@ -812,10 +812,16 @@
       tags: ['Lecture', 'Lab', 'Workshop', 'Project']
     };
     let studentMeta = Object.fromEntries(L.stud.map(name => [name, { parent: null, type: 'Year', count: 30 }]));
+    const resourceRefs = value => Array.isArray(value) ? value.map(String).map(name => name.trim()).filter(Boolean) : String(value ?? '').split(' | ').map(name => name.trim()).filter(Boolean);
+    const resourceRefLabel = value => resourceRefs(value).join(' | ');
+    const resourceRefsOverlap = (a, b) => {
+      const right = new Set(resourceRefs(b));
+      return resourceRefs(a).some(name => right.has(name));
+    };
+    const teacherSetsOverlap = resourceRefsOverlap;
     const studentSetsOverlap = (a, b, meta = studentMeta) => {
-      if (a === b) return true;
       const ancestors = name => {
-        const found = new Set();
+        const found = new Set([name]);
         let current = name;
         while (meta[current]?.parent && !found.has(meta[current].parent)) {
           current = meta[current].parent;
@@ -823,7 +829,10 @@
         }
         return found;
       };
-      return ancestors(a).has(b) || ancestors(b).has(a);
+      return resourceRefs(a).some(left => resourceRefs(b).some(right => {
+        const leftAncestors = ancestors(left), rightAncestors = ancestors(right);
+        return leftAncestors.has(right) || rightAncestors.has(left);
+      }));
     };
 
     const LIST_META = {
@@ -1074,7 +1083,7 @@
        CLASH & CONSTRAINT HELPERS
        ===================================================================== */
     const ov = (a, b) => a.d === b.d && a.h < b.h + b.n && b.h < a.h + a.n;
-    const clash = (l, o) => LS.filter(x => x !== l && ov(o, x) && (x.te === l.te || x.r === l.r || studentSetsOverlap(x.st, l.st)));
+    const clash = (l, o) => LS.filter(x => x !== l && ov(o, x) && (teacherSetsOverlap(x.te, l.te) || x.r === l.r || studentSetsOverlap(x.st, l.st)));
     const nClash = () => LS.filter(l => clash(l, l).length > 0).length;
 
     function isUnavailable(cat, entity, d, h, n) {
@@ -1102,7 +1111,7 @@
       let gaps = 0;
       for (let d = 0; d < days.length; d++) {
         const used = new Set();
-        items.filter(x => (field === 'st' ? studentSetsOverlap(x[field], entity,meta) : x[field] === entity) && x.d === d).forEach(x => {
+        items.filter(x => (field === 'st' ? studentSetsOverlap(x[field], entity,meta) : teacherSetsOverlap(x[field], entity)) && x.d === d).forEach(x => {
           for (let h = x.h; h < x.h + x.n; h++) used.add(h);
         });
         if (used.size) for (let h = Math.min(...used); h <= Math.max(...used); h++) if (!used.has(h)) gaps++;
@@ -1118,7 +1127,7 @@
         for(const d of (realDays?[unit*2,unit*2+1]:[unit])){
           if(d>=days.length)continue;
           const used = new Set();
-          for (const item of items) if ((field === 'st' ? studentSetsOverlap(item[field], entity, meta) : item[field] === entity) && item.d === d) for (let h = item.h; h < item.h + item.n; h++) used.add(h);
+          for (const item of items) if ((field === 'st' ? studentSetsOverlap(item[field], entity, meta) : teacherSetsOverlap(item[field], entity)) && item.d === d) for (let h = item.h; h < item.h + item.n; h++) used.add(h);
           if (used.size) for (let h = Math.min(...used); h <= Math.max(...used); h++) if (!used.has(h)) gaps++;
         }
         const over=Math.max(0,gaps-limit);
@@ -1128,7 +1137,7 @@
     }
 
     function dailyHoursFor(items, field, entity, day, meta = studentMeta, realDays = false, hours = L.hours, activityTag = '') {
-      const relevant = items.filter(item => (realDays?Math.floor(item.d/2)===day:item.d===day) && (!activityTag||item.tg===activityTag) && (field === 'st' ? studentSetsOverlap(item.st, entity, meta) : item[field] === entity));
+      const relevant = items.filter(item => (realDays?Math.floor(item.d/2)===day:item.d===day) && (!activityTag||item.tg===activityTag) && (field === 'st' ? studentSetsOverlap(item.st, entity, meta) : teacherSetsOverlap(item[field], entity)));
       if (field !== 'st') return relevant.reduce((sum, item) => sum + item.n, 0);
       const occupied = new Set();
       for (const item of relevant) for (let h = item.h; h < item.h + item.n; h++) occupied.add(h+(realDays&&item.d%2?hours.length:0));
@@ -1145,7 +1154,7 @@
       let excess = 0;
       for (let day = 0; day < days.length; day++) {
         const occupied = new Set();
-        for (const item of items) if (item.d === day && (!activityTag||item.tg===activityTag) && (field === 'st' ? studentSetsOverlap(item.st, entity, meta) : item.te === entity)) for (let h = item.h; h < item.h + item.n; h++) occupied.add(h);
+        for (const item of items) if (item.d === day && (!activityTag||item.tg===activityTag) && (field === 'st' ? studentSetsOverlap(item.st, entity, meta) : teacherSetsOverlap(item.te, entity))) for (let h = item.h; h < item.h + item.n; h++) occupied.add(h);
         let run = 0;
         for (let hour = 0; hour < hours.length; hour++) {
           run = occupied.has(hour) ? run + 1 : 0;
@@ -1159,7 +1168,7 @@
       let excess = 0, hadExceptionDay = false;
       const units=realDays?Math.ceil(days.length/2):days.length;
       for (let day = 0; day < units; day++) {
-        const relevant = items.filter(item => (realDays?Math.floor(item.d/2)===day:item.d===day) && (field === 'st' ? studentSetsOverlap(item.st, entity, meta) : item.te === entity));
+        const relevant = items.filter(item => (realDays?Math.floor(item.d/2)===day:item.d===day) && (field === 'st' ? studentSetsOverlap(item.st, entity, meta) : teacherSetsOverlap(item.te, entity)));
         if (!relevant.length) continue;
         const position=item=>item.h+(realDays&&item.d%2?hours.length:0),start = Math.min(...relevant.map(position)), end = Math.max(...relevant.map(item => position(item) + item.n));
         const over = Math.max(0, end - start - limit);
@@ -1174,7 +1183,7 @@
     function roomChangesExcess(items, field, entity, limit, meta = studentMeta, days = L.days, unit = 'day') {
       let excess=0,total=0;const units=unit==='real day'?Math.ceil(days.length/2):days.length;
       for(let day=0;day<units;day++){
-        const relevant=items.filter(item=>(unit==='real day'?Math.floor(item.d/2)===day:item.d===day)&&(field==='st'?studentSetsOverlap(item.st,entity,meta):item.te===entity)).sort((a,b)=>a.d-b.d||a.h-b.h);
+        const relevant=items.filter(item=>(unit==='real day'?Math.floor(item.d/2)===day:item.d===day)&&(field==='st'?studentSetsOverlap(item.st,entity,meta):teacherSetsOverlap(item.te,entity))).sort((a,b)=>a.d-b.d||a.h-b.h);
         let changes=0; for(let i=1;i<relevant.length;i++) if(relevant[i-1].r!==relevant[i].r) changes++;
         total+=changes; if(unit!=='week')excess+=Math.max(0,changes-limit);
       }
@@ -1188,7 +1197,7 @@
     function buildingChangesExcess(items, field, entity, limit, meta = studentMeta, days = L.days, unit = 'day', source = C, interval = null) {
       let excess = 0, total = 0;const units=unit==='real day'?Math.ceil(days.length/2):days.length;
       for (let day = 0; day < units; day++) {
-        const relevant = items.filter(item => (unit==='real day'?Math.floor(item.d/2)===day:item.d===day) && (!interval || (item.h >= interval.hStart && item.h < interval.hEnd)) && (field === 'st' ? studentSetsOverlap(item.st, entity, meta) : item.te === entity)).sort((a,b) => a.d-b.d || a.h-b.h);
+        const relevant = items.filter(item => (unit==='real day'?Math.floor(item.d/2)===day:item.d===day) && (!interval || (item.h >= interval.hStart && item.h < interval.hEnd)) && (field === 'st' ? studentSetsOverlap(item.st, entity, meta) : teacherSetsOverlap(item.te, entity))).sort((a,b) => a.d-b.d || a.h-b.h);
         let changes = 0;
         for (let i = 1; i < relevant.length; i++) if (roomBuildingFor(relevant[i - 1].r, source) !== roomBuildingFor(relevant[i].r, source)) changes++;
         total += changes;
@@ -1197,10 +1206,10 @@
       return unit === 'week' ? Math.max(0, total - limit) : excess;
     }
 
-    function minBuildingGapsExcess(items,field,entity,minimum,meta=studentMeta,source=C,days=L.days){let total=0;for(let day=0;day<days.length;day++){const relevant=items.filter(item=>item.d===day&&(field==='st'?studentSetsOverlap(item.st,entity,meta):item.te===entity)).sort((a,b)=>a.h-b.h);for(let i=1;i<relevant.length;i++)if(roomBuildingFor(relevant[i-1].r,source)!==roomBuildingFor(relevant[i].r,source)){const gaps=Math.max(0,relevant[i].h-(relevant[i-1].h+relevant[i-1].n));total+=Math.max(0,minimum-gaps);}}return total;}
+    function minBuildingGapsExcess(items,field,entity,minimum,meta=studentMeta,source=C,days=L.days){let total=0;for(let day=0;day<days.length;day++){const relevant=items.filter(item=>item.d===day&&(field==='st'?studentSetsOverlap(item.st,entity,meta):teacherSetsOverlap(item.te,entity))).sort((a,b)=>a.h-b.h);for(let i=1;i<relevant.length;i++)if(roomBuildingFor(relevant[i-1].r,source)!==roomBuildingFor(relevant[i].r,source)){const gaps=Math.max(0,relevant[i].h-(relevant[i-1].h+relevant[i-1].n));total+=Math.max(0,minimum-gaps);}}return total;}
 
     function maxDaysExcess(items, teacher, limit) {
-      const usedDays = new Set(items.filter(item => item.te === teacher).map(item => item.d));
+      const usedDays = new Set(items.filter(item => teacherSetsOverlap(item.te, teacher)).map(item => item.d));
       return Math.max(0, usedDays.size - limit);
     }
 
@@ -1208,7 +1217,7 @@
       let score = 0;
       const warnings = [];
       for (const [category, field] of [['Teachers max gaps', 'te'], ['Students max gaps', 'st']]) {
-        const rules = C[category].filter(r => r[3] && (field === 'st' ? studentSetsOverlap(r[0], act[field]) : r[0] === act[field]));
+        const rules = C[category].filter(r => r[3] && (field === 'st' ? studentSetsOverlap(r[0], act[field]) : teacherSetsOverlap(r[0], act[field])));
         for (const rule of rules) {
         const limit = Math.max(0, parseInt(rule[1], 10) || 0);
         const daily = /\/\s*(?:real\s+)?day/i.test(rule[1]),realDay=maxChangeUnit(rule[1])==='real day',exception=realDay&&field==='te'&&rule[4]?.allowOneDayExceptionPlusOne===true;
@@ -1220,7 +1229,7 @@
         }
       }
       for (const [category, field] of [['Teachers max hours','te'],['Students max hours','st']]) {
-        const rules = C[category].filter(rule => rule[3] && (!rule[4]?.activityTag||rule[4].activityTag===act.tg) && (field === 'st' ? studentSetsOverlap(rule[0], act.st) : rule[0] === act.te));
+        const rules = C[category].filter(rule => rule[3] && (!rule[4]?.activityTag||rule[4].activityTag===act.tg) && (field === 'st' ? studentSetsOverlap(rule[0], act.st) : teacherSetsOverlap(rule[0], act.te)));
         for (const rule of rules) {
           const limit = Math.max(0, Number.parseInt(rule[1], 10) || 0);
           const realDays=maxChangeUnit(rule[1])==='real day';
@@ -1231,9 +1240,9 @@
           if (added > 0) { score += added * rule[2]; warnings.push(`${category}: ${rule[0]} exceeds ${limit} hours in a ${realDays?'real ':''}day`); }
         }
       }
-      for (const rule of C['Teachers max days'].filter(item => item[3] && item[0] === act.te)) {
+      for (const rule of C['Teachers max days'].filter(item => item[3] && teacherSetsOverlap(item[0], act.te))) {
         const limit = Math.max(0, Number.parseInt(rule[1], 10) || 0);
-        const added = maxDaysExcess([...placed, candidate], act.te, limit) - maxDaysExcess(placed, act.te, limit);
+        const added = maxDaysExcess([...placed, candidate], rule[0], limit) - maxDaysExcess(placed, rule[0], limit);
         if (added > 0 && rule[2] === 100) return { blocked:true, score:Infinity, warnings };
         if (added > 0) { score += added * rule[2]; warnings.push(`Teachers max days: ${act.te} exceeds ${limit} days per week`); }
       }
@@ -1245,7 +1254,7 @@
         if (added > 0) { score += added * rule[2]; warnings.push(`Students max days: ${rule[0]} exceeds ${limit} days per week`); }
       }
       for (const [category,field] of [['Teachers max continuous','te'],['Students max continuous','st']]) {
-        for (const rule of C[category].filter(item => item[3] && (!item[4]?.activityTag||item[4].activityTag===act.tg) && (field === 'st' ? studentSetsOverlap(item[0], act.st) : item[0] === act.te))) {
+        for (const rule of C[category].filter(item => item[3] && (!item[4]?.activityTag||item[4].activityTag===act.tg) && (field === 'st' ? studentSetsOverlap(item[0], act.st) : teacherSetsOverlap(item[0], act.te)))) {
           const limit = Math.max(0, Number.parseInt(rule[1], 10) || 0);
           const before = continuousHoursExcess(placed, field, rule[0], limit,studentMeta,L.days,L.hours,rule[4]?.activityTag||''), after = continuousHoursExcess([...placed,candidate], field, rule[0], limit,studentMeta,L.days,L.hours,rule[4]?.activityTag||'');
           const added = after - before;
@@ -1253,29 +1262,29 @@
           if (added > 0) { score += added * rule[2]; warnings.push(`${category}: ${rule[0]} exceeds ${limit} consecutive hours`); }
         }
       }
-      for (const [category,field] of [['Teachers max span','te'],['Students max span','st']]) for (const rule of C[category].filter(item => item[3] && (field === 'st' ? studentSetsOverlap(item[0], act.st) : item[0] === act.te))) {
+      for (const [category,field] of [['Teachers max span','te'],['Students max span','st']]) for (const rule of C[category].filter(item => item[3] && (field === 'st' ? studentSetsOverlap(item[0], act.st) : teacherSetsOverlap(item[0], act.te)))) {
         const limit = Math.max(0, Number.parseInt(rule[1],10) || 0), realDays=maxChangeUnit(rule[1])==='real day';
         const exception = field === 'te' && rule[4]?.allowOneDayExceptionPlusOne === true;
         const added = dailySpanExcess([...placed,candidate],field,rule[0],limit,studentMeta,L.days,exception,realDays) - dailySpanExcess(placed,field,rule[0],limit,studentMeta,L.days,exception,realDays);
         if (added > 0 && rule[2] === 100) return {blocked:true,score:Infinity,warnings};
         if (added > 0) { score += added * rule[2]; warnings.push(`${category}: ${rule[0]} exceeds ${limit} hours of daily span`); }
       }
-      for (const [category,field] of [['Teachers max room changes','te'],['Students max room changes','st']]) for (const rule of C[category].filter(item=>item[3]&&(field==='st'?studentSetsOverlap(item[0],act.st):item[0]===act.te))){
+      for (const [category,field] of [['Teachers max room changes','te'],['Students max room changes','st']]) for (const rule of C[category].filter(item=>item[3]&&(field==='st'?studentSetsOverlap(item[0],act.st):teacherSetsOverlap(item[0],act.te)))){
         const unit=maxChangeUnit(rule[1]),max=maxChangeLimit(unit),limit=Math.max(0,Math.min(max,Number.parseInt(rule[1],10)||0)), added=roomChangesExcess([...placed,candidate],field,rule[0],limit,studentMeta,L.days,unit)-roomChangesExcess(placed,field,rule[0],limit,studentMeta,L.days,unit);
         if(added>0&&rule[2]===100)return {blocked:true,score:Infinity,warnings};
         if(added>0){score+=added*rule[2];warnings.push(`${category}: ${rule[0]} exceeds ${limit} room changes per ${unit}`);}
       }
-      for (const [category,field] of [['Teachers max building changes','te'],['Students max building changes','st']]) for (const rule of C[category].filter(item=>item[3]&&(field==='st'?studentSetsOverlap(item[0],act.st):item[0]===act.te))) {
+      for (const [category,field] of [['Teachers max building changes','te'],['Students max building changes','st']]) for (const rule of C[category].filter(item=>item[3]&&(field==='st'?studentSetsOverlap(item[0],act.st):teacherSetsOverlap(item[0],act.te)))) {
         const unit=maxChangeUnit(rule[1]), max=maxChangeLimit(unit), limit=Math.max(0,Math.min(max,Number.parseInt(rule[1],10)||0));
         const added=buildingChangesExcess([...placed,candidate],field,rule[0],limit,studentMeta,L.days,unit,C,rule[4]?.hStart!==undefined?rule[4]:null)-buildingChangesExcess(placed,field,rule[0],limit,studentMeta,L.days,unit,C,rule[4]?.hStart!==undefined?rule[4]:null);
         if(added>0&&rule[2]===100)return {blocked:true,score:Infinity,warnings};
         if(added>0){score+=added*rule[2];warnings.push(`${category}: ${rule[0]} exceeds ${limit} building changes per ${unit}`);}
       }
-      for(const [category,field] of [['Teachers min building gaps','te'],['Students min building gaps','st']])for(const rule of C[category].filter(item=>item[3]&&(field==='st'?studentSetsOverlap(item[0],act.st):item[0]===act.te))){const minimum=Math.max(0,Number.parseInt(rule[1],10)||0),added=minBuildingGapsExcess([...placed,candidate],field,rule[0],minimum,studentMeta,C)-minBuildingGapsExcess(placed,field,rule[0],minimum,studentMeta,C);if(added>0&&rule[2]===100)return {blocked:true,score:Infinity,warnings};if(added>0){score+=added*rule[2];warnings.push(`${category}: ${rule[0]} needs ${minimum} gap(s) between building changes`);}}
+      for(const [category,field] of [['Teachers min building gaps','te'],['Students min building gaps','st']])for(const rule of C[category].filter(item=>item[3]&&(field==='st'?studentSetsOverlap(item[0],act.st):teacherSetsOverlap(item[0],act.te)))){const minimum=Math.max(0,Number.parseInt(rule[1],10)||0),added=minBuildingGapsExcess([...placed,candidate],field,rule[0],minimum,studentMeta,C)-minBuildingGapsExcess(placed,field,rule[0],minimum,studentMeta,C);if(added>0&&rule[2]===100)return {blocked:true,score:Infinity,warnings};if(added>0){score+=added*rule[2];warnings.push(`${category}: ${rule[0]} needs ${minimum} gap(s) between building changes`);}}
       for(const rule of C['Activities same room if consecutive'].filter(item=>item[3]&&item[4]?.ids?.includes(act.id))) for(const other of placed) if(rule[4].ids.includes(other.id)&&other.d===candidate.d&&(other.h+other.n===candidate.h||candidate.h+candidate.n===other.h)&&other.r!==candidate.r){if(rule[2]===100)return {blocked:true,score:Infinity,warnings};score+=rule[2];}
       for(const rule of C['Activities max different rooms'].filter(item=>item[3]&&item[4]?.ids?.includes(act.id))){const count=items=>new Set(items.filter(item=>rule[4].ids.includes(item.id)).map(item=>item.r)).size, added=Math.max(0,count([...placed,candidate])-Number.parseInt(rule[1],10))-Math.max(0,count(placed)-Number.parseInt(rule[1],10));if(added>0&&rule[2]===100)return {blocked:true,score:Infinity,warnings};if(added>0){score+=added*rule[2];warnings.push(`Activities max different rooms: limit is ${rule[1]}`);}}
-      for (const rule of C['Teachers min days'].filter(item => item[3] && item[0] === act.te)) {
-        const minimum = Math.max(0, Number.parseInt(rule[1],10) || 0), used = items => new Set(items.filter(item => item.te === rule[0]).map(item => item.d)).size;
+      for (const rule of C['Teachers min days'].filter(item => item[3] && teacherSetsOverlap(item[0], act.te))) {
+        const minimum = Math.max(0, Number.parseInt(rule[1],10) || 0), used = items => new Set(items.filter(item => teacherSetsOverlap(item.te, rule[0])).map(item => item.d)).size;
         const before = used(placed), after = used([...placed,candidate]);
         if (after > before && after <= minimum && rule[2] < 100) score -= rule[2];
       }
@@ -1296,11 +1305,11 @@
         }
         if (after > before && rule[2] < 100) { score += (after-before)*rule[2]; warnings.push(`Students min hours: ${rule[0]} needs ${minimum} hours per active day`); }
       }
-      for (const rule of C['Teachers min hours'].filter(item => item[3] && item[0] === act.te)) {
+      for (const rule of C['Teachers min hours'].filter(item => item[3] && teacherSetsOverlap(item[0], act.te))) {
         const minimum = Math.max(0, Number.parseInt(rule[1], 10) || 0), allowEmpty = rule[4]?.allowEmpty !== false;
-        const hoursFor = items => items.filter(item => item.te === act.te).reduce((sum, item) => sum + item.n, 0);
-        const beforeDays = new Set(placed.filter(item => item.te === act.te).map(item => item.d));
-        const afterDays = new Set([...placed, candidate].filter(item => item.te === act.te).map(item => item.d));
+        const hoursFor = items => items.filter(item => teacherSetsOverlap(item.te, rule[0])).reduce((sum, item) => sum + item.n, 0);
+        const beforeDays = new Set(placed.filter(item => teacherSetsOverlap(item.te, rule[0])).map(item => item.d));
+        const afterDays = new Set([...placed, candidate].filter(item => teacherSetsOverlap(item.te, rule[0])).map(item => item.d));
         let before = 0, after = 0;
         for (let day = 0; day < L.days.length; day++) {
           const bh = hoursFor(placed.filter(item => item.d === day)), ah = hoursFor([...placed, candidate].filter(item => item.d === day));
@@ -1479,10 +1488,10 @@ ${L.room.map(r => `    <Room><Name>${x(r)}</Name><Long_Name></Long_Name><Code></
   </Rooms_List>
   <Activities_List>
 ${acts.filter(a => a.on).map(a => `    <Activity>
-      <Teacher>${x(a.te)}</Teacher>
+${resourceRefs(a.te).map(name => `      <Teacher>${x(name)}</Teacher>`).join('\n')}
       <Subject>${x(a.su)}</Subject>
       <Activity_Tag>${x(a.tg)}</Activity_Tag>
-      <Students>${x(a.st)}</Students>
+${resourceRefs(a.st).map(name => `      <Students>${x(name)}</Students>`).join('\n')}
       <Duration>${a.du}</Duration>
       <Total_Duration>${a.du}</Total_Duration>
       <Id>${a.id}</Id>
@@ -1502,7 +1511,7 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
 
     function downloadFetXML() {
       const duplicates = Object.entries(L).flatMap(([k, values]) => values.length === new Set(values.map(v => v.toLowerCase())).size ? [] : [k]);
-      const broken = acts.filter(a => a.on && (!L.teach.includes(a.te) || !L.subj.includes(a.su) || !L.tags.includes(a.tg) || !L.stud.includes(a.st)));
+      const broken = acts.filter(a => a.on && (resourceRefs(a.te).some(name => !L.teach.includes(name)) || !L.subj.includes(a.su) || !L.tags.includes(a.tg) || resourceRefs(a.st).some(name => !L.stud.includes(name))));
       if (!L.days.length || !L.hours.length || duplicates.length || broken.length) {
         const reason = broken.length ? `${broken.length} active activity reference(s) are missing resources` : duplicates.length ? `Duplicate names in ${duplicates.join(', ')}` : 'Working days and hours are required';
         toast(`Fix setup before export: ${reason}`, true);
@@ -1561,7 +1570,7 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
         }
         return `${x(start)}${end ? `–${x(end)}` : ''}`;
       });
-      const groups = [...new Set(rows.map(l => l.st))].sort((a,b) => a.localeCompare(b));
+      const groups = [...new Set(rows.flatMap(l => resourceRefs(l.st)))].sort((a,b) => a.localeCompare(b));
       const html = timetableHTML();
       const xml = html
         .replace(/^<!doctype html>/i, '<?xml version="1.0" encoding="UTF-8"?>')
@@ -1591,9 +1600,9 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
         }
         return `${h(start)}${end ? `–${h(end)}` : ''}`;
       });
-      const groups = [...new Set(rows.map(l => l.st))].sort((a,b) => a.localeCompare(b));
+      const groups = [...new Set(rows.flatMap(l => resourceRefs(l.st)))].sort((a,b) => a.localeCompare(b));
       const groupReports = groups.map(group => {
-        const bySlot = new Map(rows.filter(l => l.st === group).map(l => [`${l.d}:${l.h}`, l]));
+        const bySlot = new Map(rows.filter(l => studentSetsOverlap(l.st, group)).map(l => [`${l.d}:${l.h}`, l]));
         const grid = L.days.map((day, d) => {
           const cells = [];
           for (let slot = 0; slot < L.hours.length;) {
@@ -1653,7 +1662,7 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
 
     function matchingUnavailableRules(category, entity, d, h, n) {
       return (C[category] || []).filter(rule => {
-        const applies = category === 'Students not available' ? studentSetsOverlap(rule[0], entity) : rule[0] === entity;
+        const applies = category === 'Students not available' ? studentSetsOverlap(rule[0], entity) : teacherSetsOverlap(rule[0], entity);
         if (!rule[3] || !applies || !rule[4]) return false;
         const spec = rule[4];
         return spec.d === d && h < (spec.hEnd ?? L.hours.length) && h + n > (spec.hStart ?? 0);
@@ -1686,7 +1695,7 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
       ];
       if (preferred.length) return preferred;
       return [
-        ...(source['Teacher home rooms'] || []).filter(rule => rule[3] && rule[2] > 0 && rule[0] === act.te),
+        ...(source['Teacher home rooms'] || []).filter(rule => rule[3] && rule[2] > 0 && teacherSetsOverlap(rule[0], act.te)),
         ...(source['Students home rooms'] || []).filter(rule => rule[3] && rule[2] > 0 && studentSetsOverlap(rule[0], act.st, meta))
       ];
     }
@@ -1699,14 +1708,22 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
       const rule=(source['Room capacities']||[]).find(item=>item[3]&&item[0]===room);
       return rule ? Math.max(0,Number.parseInt(rule[1],10)||0) : 40;
     }
-    function studentSetSize(name, meta = studentMeta) { return Math.max(0,Number(meta[name]?.count)||0); }
+    function studentSetSize(names, meta = studentMeta) {
+      const covered = new Set();
+      for (const name of resourceRefs(names)) {
+        const belongsTo = candidate => { let current = candidate; const seen = new Set(); while (current && !seen.has(current)) { if (current === name) return true; seen.add(current); current = meta[current]?.parent; } return false; };
+        const leaves = Object.keys(meta).filter(candidate => belongsTo(candidate) && !Object.values(meta).some(item => item.parent === candidate));
+        for (const leaf of leaves.length ? leaves : [name]) covered.add(leaf);
+      }
+      return [...covered].reduce((total, name) => total + Math.max(0, Number(meta[name]?.count) || 0), 0);
+    }
 
     function preferredSlotRuleAllows(rule, d, h) {
       return rule[4]?.slots?.some(slot => slot.d === d && slot.h === h) || false;
     }
 
     function activityMatchesSlotGroup(act, spec, meta=studentMeta) {
-      return (spec.activityId===undefined||act.id===spec.activityId) && (!spec.teacher || act.te===spec.teacher) && (!spec.students || studentSetsOverlap(act.st??act.students,spec.students,meta)) && (!spec.subject || (act.su??act.t)===spec.subject) && (!spec.tag || act.tg===spec.tag) && (!Number(spec.duration) || (act.du??act.n)===Number(spec.duration));
+      return (spec.activityId===undefined||act.id===spec.activityId) && (!spec.teacher || teacherSetsOverlap(act.te,spec.teacher)) && (!spec.students || studentSetsOverlap(act.st??act.students,spec.students,meta)) && (!spec.subject || (act.su??act.t)===spec.subject) && (!spec.tag || act.tg===spec.tag) && (!Number(spec.duration) || (act.du??act.n)===Number(spec.duration));
     }
 
     function activitiesEndStudentsDayViolations(items, rule, activityList=acts, meta=studentMeta) {
@@ -1718,8 +1735,8 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
     }
 
     function activitiesBeginStudentsDayViolations(items,rule,activityList=acts,meta=studentMeta){const lookup=new Map(activityList.map(item=>[item.id,item]));let count=0;for(const lesson of items){const act=lookup.get(lesson.id);if(!act||!activityMatchesSlotGroup(act,rule[4],meta))continue;if(items.some(other=>other.id!==lesson.id&&other.d===lesson.d&&other.h<lesson.h&&studentSetsOverlap(lesson.st,other.st,meta)))count++;}return count;}
-    function activitiesEndTeachersDayViolations(items,rule,activityList=acts){const lookup=new Map(activityList.map(item=>[item.id,item]));let count=0;for(const lesson of items){const act=lookup.get(lesson.id);if(!act||!activityMatchesSlotGroup(act,rule[4]))continue;if(items.some(other=>other.id!==lesson.id&&other.d===lesson.d&&other.te===lesson.te&&other.h>=lesson.h+lesson.n))count++;}return count;}
-    function activitiesBeginTeachersDayViolations(items,rule,activityList=acts){const lookup=new Map(activityList.map(item=>[item.id,item]));let count=0;for(const lesson of items){const act=lookup.get(lesson.id);if(!act||!activityMatchesSlotGroup(act,rule[4]))continue;if(items.some(other=>other.id!==lesson.id&&other.d===lesson.d&&other.te===lesson.te&&other.h<lesson.h))count++;}return count;}
+    function activitiesEndTeachersDayViolations(items,rule,activityList=acts){const lookup=new Map(activityList.map(item=>[item.id,item]));let count=0;for(const lesson of items){const act=lookup.get(lesson.id);if(!act||!activityMatchesSlotGroup(act,rule[4]))continue;if(items.some(other=>other.id!==lesson.id&&other.d===lesson.d&&teacherSetsOverlap(other.te,lesson.te)&&other.h>=lesson.h+lesson.n))count++;}return count;}
+    function activitiesBeginTeachersDayViolations(items,rule,activityList=acts){const lookup=new Map(activityList.map(item=>[item.id,item]));let count=0;for(const lesson of items){const act=lookup.get(lesson.id);if(!act||!activityMatchesSlotGroup(act,rule[4]))continue;if(items.some(other=>other.id!==lesson.id&&other.d===lesson.d&&teacherSetsOverlap(other.te,lesson.te)&&other.h<lesson.h))count++;}return count;}
     function activitiesGroupedViolations(items,rule){const ids=rule[4]?.ids||[],lessons=items.filter(item=>ids.includes(item.id));if(lessons.length<ids.length)return 0;if(lessons.length!==ids.length||new Set(lessons.map(item=>item.d)).size!==1)return 1;const ordered=[...lessons].sort((a,b)=>a.h-b.h);for(let i=1;i<ordered.length;i++)if(ordered[i-1].h+ordered[i-1].n!==ordered[i].h)return 1;return 0;}
     function activitiesNotOverlappingViolations(items,rule){const ids=rule[4]?.ids||[];let count=0;for(let i=0;i<items.length;i++)if(ids.includes(items[i].id))for(let j=i+1;j<items.length;j++)if(ids.includes(items[j].id)&&ov(items[i],items[j]))count++;return count;}
     function activitiesCompleteOverlapViolations(items,rule){const ids=rule[4]?.ids||[];let count=0;for(let i=0;i<items.length;i++)if(ids.includes(items[i].id))for(let j=i+1;j<items.length;j++)if(ids.includes(items[j].id)&&ov(items[i],items[j])){const a=items[i],b=items[j];if(a.d!==b.d||a.h!==b.h||a.n!==b.n)count++;}return count;}
@@ -1801,7 +1818,7 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
       for (const rule of sameHourGroupsFor(act.id)) if (rule[2] === 100 && rule[4].ids.some(id => id !== act.id && placed.some(other => other.id === id && other.h !== lesson.h))) return false;
       for(const rule of sameRoomConsecutiveGroupsFor(act.id)) if(rule[2]===100&&rule[4].ids.some(id=>id!==act.id&&placed.some(other=>other.id===id&&other.d===lesson.d&&(other.h+other.n===lesson.h||lesson.h+lesson.n===other.h)&&other.r!==lesson.r)))return false;
       for (const other of placed) {
-        if (ov(lesson, other) && (lesson.te === other.te || lesson.r === other.r || studentSetsOverlap(lesson.st, other.st))) return false;
+        if (ov(lesson, other) && (teacherSetsOverlap(lesson.te, other.te) || lesson.r === other.r || studentSetsOverlap(lesson.st, other.st))) return false;
       }
       const minRule = C['Min days between'].find(rule => rule[0] === act.su && rule[3]);
       if (minRule && minRule[2] === 100) {
@@ -1845,7 +1862,7 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
         if (matchingUnavailableRules('Teachers not available', act.te, lesson.d, lesson.h, act.du).some(rule => rule[2] === 100)) return false;
         if (matchingUnavailableRules('Students not available', act.st, lesson.d, lesson.h, act.du).some(rule => rule[2] === 100)) return false;
         if (matchingUnavailableRules('Rooms not available', lesson.r, lesson.d, lesson.h, act.du).some(rule => rule[2] === 100)) return false;
-        if (prior.some(other => ov(lesson, other) && (lesson.te === other.te || lesson.r === other.r || studentSetsOverlap(lesson.st, other.st)))) return false;
+        if (prior.some(other => ov(lesson, other) && (teacherSetsOverlap(lesson.te, other.te) || lesson.r === other.r || studentSetsOverlap(lesson.st, other.st)))) return false;
         if (incrementalSoftRules(act, lesson, prior).blocked) return false;
         prior.push(lesson);
       }
@@ -1856,7 +1873,7 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
         for(const [category,field] of [['Teachers max building changes','te'],['Students max building changes','st']]) for(const rule of C[category].filter(item=>item[3]&&item[2]===100)) if(buildingChangesExcess(schedule,field,rule[0],Number.parseInt(rule[1],10),studentMeta,L.days,maxChangeUnit(rule[1]),C,rule[4]?.hStart!==undefined?rule[4]:null)>0)return false;
         for(const [category,field] of [['Teachers min building gaps','te'],['Students min building gaps','st']])for(const rule of C[category].filter(item=>item[3]&&item[2]===100))if(minBuildingGapsExcess(schedule,field,rule[0],Number.parseInt(rule[1],10),studentMeta,C)>0)return false;
         for (const [category,field] of [['Teachers max span','te'],['Students max span','st']]) for (const rule of C[category].filter(item => item[3] && item[2] === 100)) if (dailySpanExcess(schedule,field,rule[0],Number.parseInt(rule[1],10),studentMeta,L.days,field==='te'&&rule[4]?.allowOneDayExceptionPlusOne===true,maxChangeUnit(rule[1])==='real day') > 0) return false;
-        for (const rule of C['Teachers min days'].filter(item => item[3] && item[2] === 100)) if (new Set(schedule.filter(item => item.te === rule[0]).map(item => item.d)).size < Number.parseInt(rule[1],10)) return false;
+        for (const rule of C['Teachers min days'].filter(item => item[3] && item[2] === 100)) if (new Set(schedule.filter(item => teacherSetsOverlap(item.te, rule[0])).map(item => item.d)).size < Number.parseInt(rule[1],10)) return false;
         for (const rule of C['Students min days'].filter(item => item[3] && item[2] === 100)) if (new Set(schedule.filter(item => studentSetsOverlap(item.st,rule[0])).map(item => item.d)).size < Number.parseInt(rule[1],10)) return false;
         for (const rule of C['Students min hours'].filter(item => item[3] && item[2] === 100)) {
           const minimum=Math.max(0,Number.parseInt(rule[1],10)||0), allowEmpty=rule[4]?.allowEmpty!==false;
@@ -1865,7 +1882,7 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
         for (const rule of C['Teachers min hours'].filter(item => item[3] && item[2] === 100)) {
           const minimum = Math.max(0, Number.parseInt(rule[1], 10) || 0), allowEmpty = rule[4]?.allowEmpty !== false;
           for (let day = 0; day < L.days.length; day++) {
-            const hours = schedule.filter(item => item.te === rule[0] && item.d === day).reduce((sum, item) => sum + item.n, 0);
+            const hours = schedule.filter(item => teacherSetsOverlap(item.te, rule[0]) && item.d === day).reduce((sum, item) => sum + item.n, 0);
             if ((!allowEmpty || hours > 0) && hours < minimum) return false;
           }
         }
@@ -1874,7 +1891,7 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
     }
 
     function solverDegree(act, remaining) {
-      return remaining.reduce((n, other) => n + (other.id !== act.id && (other.te === act.te || studentSetsOverlap(other.st, act.st) || (other.su === act.su && C['Min days between'].some(rule => rule[0] === act.su && rule[3])) || C['Activities min days'].some(rule=>rule[3]&&rule[4]?.ids?.includes(act.id)&&rule[4].ids.includes(other.id))) ? 1 : 0), 0);
+      return remaining.reduce((n, other) => n + (other.id !== act.id && (teacherSetsOverlap(other.te, act.te) || studentSetsOverlap(other.st, act.st) || (other.su === act.su && C['Min days between'].some(rule => rule[0] === act.su && rule[3])) || C['Activities min days'].some(rule=>rule[3]&&rule[4]?.ids?.includes(act.id)&&rule[4].ids.includes(other.id))) ? 1 : 0), 0);
     }
 
     function solverStateKey(placed) {
@@ -1984,7 +2001,7 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
     }
 
     function solverConflictsFor(lesson, placed) {
-      return placed.filter(other => ov(lesson, other) && (lesson.te === other.te || lesson.r === other.r || studentSetsOverlap(lesson.st, other.st)));
+      return placed.filter(other => ov(lesson, other) && (teacherSetsOverlap(lesson.te, other.te) || lesson.r === other.r || studentSetsOverlap(lesson.st, other.st)));
     }
 
     function diagnoseUnplacedActivity(act, placed) {
@@ -2018,7 +2035,7 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
       if (blocked.length === domain.length) {
         const counts = new Map();
         for (const {candidate, conflicts} of blocked) for (const other of conflicts) {
-          if (other.te === act.te) counts.set(`teacher ${act.te}`, (counts.get(`teacher ${act.te}`) || 0) + 1);
+          if (teacherSetsOverlap(other.te, act.te)) counts.set(`teacher ${resourceRefLabel(act.te)}`, (counts.get(`teacher ${resourceRefLabel(act.te)}`) || 0) + 1);
           if (studentSetsOverlap(other.st, act.st)) counts.set(`student set ${act.st}`, (counts.get(`student set ${act.st}`) || 0) + 1);
           if (candidate.lesson.r === other.r) counts.set(`room ${other.r}`, (counts.get(`room ${other.r}`) || 0) + 1);
         }
@@ -2263,7 +2280,7 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
       `;
     }
 
-    const opt = (list, val) => list.map(x => `<option${x === val ? ' selected' : ''}>${esc(x)}</option>`).join('');
+    const opt = (list, val, multi = false) => { const selected = multi ? new Set(resourceRefs(val)) : new Set([val]); return list.map(x => `<option${selected.has(x) ? ' selected' : ''}>${esc(x)}</option>`).join(''); };
 
     function csvTools(module) {
       return `<button class="btn o sm" data-a="csvTemplate" data-k="${esc(module)}">CSV template</button><button class="btn o sm" data-a="csvImport" data-k="${esc(module)}">Import CSV</button>`;
@@ -2398,9 +2415,10 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
           if (!Number.isInteger(id) || id < 1 || ids.has(id)) throw new Error(`Row ${i + 2}: activity ID must be a unique positive integer`);
           ids.add(id);
           if (!Number.isInteger(du) || du < 1 || du > 6) throw new Error(`Row ${i + 2}: duration must be 1–6`);
-          if (!L.teach.includes(r.teacher) || !L.subj.includes(r.subject) || !L.tags.includes(r.tag) || !L.stud.includes(r.students)) throw new Error(`Row ${i + 2}: teacher, subject, tag, and student set must exist in their modules`);
+          const rowTeachers=resourceRefs(r.teacher),rowStudents=resourceRefs(r.students);
+          if (!rowTeachers.length || rowTeachers.some(name=>!L.teach.includes(name)) || !L.subj.includes(r.subject) || !L.tags.includes(r.tag) || !rowStudents.length || rowStudents.some(name=>!L.stud.includes(name))) throw new Error(`Row ${i + 2}: teachers, subject, tag, and student sets must exist in their modules`);
           if (!['0','1','true','false','yes','no','on','off'].includes(onText)) throw new Error(`Row ${i + 2}: active must be 0/1, true/false, yes/no, or on/off`);
-          return {id,te:r.teacher,su:r.subject,tg:r.tag,st:r.students,du,on:['1','true','yes','on'].includes(onText) ? 1 : 0};
+          return {id,te:resourceRefLabel(rowTeachers),su:r.subject,tg:r.tag,st:resourceRefLabel(rowStudents),du,on:['1','true','yes','on'].includes(onText) ? 1 : 0};
         });
         acts = next; LS = []; S.sel = null; S.ls = null; note('Imported Activities CSV', `${acts.length} records; timetable cleared`);
         return `${acts.length} activities imported; generate a new timetable`;
@@ -2614,9 +2632,9 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
         const du = Number(textAt(node, 'Duration'));
         const active = textAt(node, 'Active', 'true').toLowerCase() !== 'false';
         if (!Number.isInteger(id) || id < 1 || !Number.isInteger(du) || du < 1 || du > 6) throw new Error(`Activity row ${index + 1} has an invalid ID or duration`);
-        if (te.length > 1 || su.length !== 1 || tg.length > 1 || st.length > 1) throw new Error(`Activity ${id} uses multiple teachers, subjects, tags, or student sets; the current app cannot preserve that activity yet`);
-        if (!teachers.includes(te[0]) || !subjects.includes(su[0]) || !students.includes(st[0]) || (tg[0] && !tags.includes(tg[0]))) throw new Error(`Activity ${id} refers to a resource that is missing from its FET list`);
-        return { id, te:te[0], su:su[0], tg:tg[0] || 'General', st:st[0], du, on:active ? 1 : 0 };
+        if (!te.length || su.length !== 1 || tg.length > 1 || !st.length) throw new Error(`Activity ${id} must have teachers, one subject, at most one activity tag, and student sets`);
+        if (te.some(name => !teachers.includes(name)) || !subjects.includes(su[0]) || st.some(name => !students.includes(name)) || (tg[0] && !tags.includes(tg[0]))) throw new Error(`Activity ${id} refers to a resource that is missing from its FET list`);
+        return { id, te:resourceRefLabel(te), su:su[0], tg:tg[0] || 'General', st:resourceRefLabel(st), du, on:active ? 1 : 0 };
       });
       if (!activities.length || new Set(activities.map(item => item.id)).size !== activities.length) throw new Error('The .fet project needs activities with unique IDs');
       const dayIndex = new Map(days.map((name, index) => [name, index]));
@@ -2955,8 +2973,8 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
       for (let i = 0; i < scheduled.length; i++) {
         const lesson = scheduled[i], activity = activityById.get(lesson.id);
         if (constraints['Break times'].some(rule => rule[4].d === lesson.d && lesson.h <= rule[4].h && lesson.h + lesson.n > rule[4].h)) throw new Error(`Locked activity ${lesson.id} overlaps a break time`);
-        if (scheduled.slice(0, i).some(other => ov(lesson, other) && (lesson.te === other.te || lesson.r === other.r || studentSetsOverlap(lesson.st, other.st, nextStudentMeta)))) throw new Error('The imported locked FET placements contain a resource clash');
-        const unavailable = constraints['Teachers not available'].some(rule => rule[0] === activity.te && rule[4].d === lesson.d && lesson.h < rule[4].hEnd && lesson.h + lesson.n > rule[4].hStart) || constraints['Students not available'].some(rule => studentSetsOverlap(rule[0], lesson.st, nextStudentMeta) && rule[4].d === lesson.d && lesson.h < rule[4].hEnd && lesson.h + lesson.n > rule[4].hStart) || constraints['Rooms not available'].some(rule => rule[0] === lesson.r && rule[4].d === lesson.d && lesson.h < rule[4].hEnd && lesson.h + lesson.n > rule[4].hStart);
+        if (scheduled.slice(0, i).some(other => ov(lesson, other) && (teacherSetsOverlap(lesson.te, other.te) || lesson.r === other.r || studentSetsOverlap(lesson.st, other.st, nextStudentMeta)))) throw new Error('The imported locked FET placements contain a resource clash');
+        const unavailable = constraints['Teachers not available'].some(rule => teacherSetsOverlap(rule[0], activity.te) && rule[4].d === lesson.d && lesson.h < rule[4].hEnd && lesson.h + lesson.n > rule[4].hStart) || constraints['Students not available'].some(rule => studentSetsOverlap(rule[0], lesson.st, nextStudentMeta) && rule[4].d === lesson.d && lesson.h < rule[4].hEnd && lesson.h + lesson.n > rule[4].hStart) || constraints['Rooms not available'].some(rule => rule[0] === lesson.r && rule[4].d === lesson.d && lesson.h < rule[4].hEnd && lesson.h + lesson.n > rule[4].hStart);
         if (unavailable) throw new Error(`Locked activity ${lesson.id} falls inside an imported unavailable time`);
         const roomCapacity=roomCapacityFor(lesson.r,constraints); if(roomCapacity>0&&studentSetSize(lesson.st,nextStudentMeta)>roomCapacity)throw new Error(`Locked activity ${lesson.id} exceeds room capacity`);
       }
@@ -2988,7 +3006,7 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
       for (const rule of constraints['Teachers max days']) {
         if (rule[2] !== 100) continue;
         const maximum = Number.parseInt(rule[1], 10);
-        if (new Set(scheduled.filter(lesson => lesson.te === rule[0]).map(lesson => lesson.d)).size > maximum) throw new Error(`Locked placements exceed the maximum days for ${rule[0]}`);
+        if (new Set(scheduled.filter(lesson => teacherSetsOverlap(lesson.te, rule[0])).map(lesson => lesson.d)).size > maximum) throw new Error(`Locked placements exceed the maximum days for ${rule[0]}`);
       }
       for (const rule of constraints['Students max days']) {
         if (rule[2] !== 100) continue;
@@ -2999,7 +3017,7 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
         if (rule[2] === 100 && continuousHoursExcess(scheduled, field, rule[0], Number.parseInt(rule[1],10), nextStudentMeta, days, hours,rule[4]?.activityTag||'') > 0) throw new Error(`Locked placements exceed the maximum consecutive hours for ${rule[0]}${rule[4]?.activityTag?` (${rule[4].activityTag})`:''}`);
       }
       for (const [category, field] of [['Teachers max span','te'],['Students max span','st']]) for (const rule of constraints[category]) if (rule[2] === 100 && dailySpanExcess(scheduled,field,rule[0],Number.parseInt(rule[1],10),nextStudentMeta,days,field==='te'&&rule[4]?.allowOneDayExceptionPlusOne===true,maxChangeUnit(rule[1])==='real day',hours) > 0) throw new Error(`Locked placements exceed the maximum daily span for ${rule[0]}`);
-      for (const rule of constraints['Teachers min days']) if (rule[2] === 100 && scheduled.length === activities.filter(item => item.on).length && new Set(scheduled.filter(lesson => lesson.te === rule[0]).map(lesson => lesson.d)).size < Number.parseInt(rule[1],10)) throw new Error(`Locked placements violate the minimum days per week for ${rule[0]}`);
+      for (const rule of constraints['Teachers min days']) if (rule[2] === 100 && scheduled.length === activities.filter(item => item.on).length && new Set(scheduled.filter(lesson => teacherSetsOverlap(lesson.te, rule[0])).map(lesson => lesson.d)).size < Number.parseInt(rule[1],10)) throw new Error(`Locked placements violate the minimum days per week for ${rule[0]}`);
       for (const rule of constraints['Students min days']) if (rule[2] === 100 && scheduled.length === activities.filter(item => item.on).length && new Set(scheduled.filter(lesson => studentSetsOverlap(lesson.st,rule[0],nextStudentMeta)).map(lesson => lesson.d)).size < Number.parseInt(rule[1],10)) throw new Error(`Locked placements violate the minimum days per week for student set ${rule[0]}`);
       for(const [category,field] of [['Teachers max room changes','te'],['Students max room changes','st']]) for(const rule of constraints[category]) if(rule[2]===100&&roomChangesExcess(scheduled,field,rule[0],Number.parseInt(rule[1],10),nextStudentMeta,days,maxChangeUnit(rule[1]))>0)throw new Error(`Locked placements exceed the maximum room changes for ${rule[0]}`);
       for(const [category,field] of [['Teachers max building changes','te'],['Students max building changes','st']]) for(const rule of constraints[category]) if(rule[3]&&rule[2]===100&&buildingChangesExcess(scheduled,field,rule[0],Number.parseInt(rule[1],10),nextStudentMeta,days,maxChangeUnit(rule[1]),constraints,rule[4]?.hStart!==undefined?rule[4]:null)>0)throw new Error(`Locked placements exceed the maximum building changes for ${rule[0]}`);
@@ -3014,7 +3032,7 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
           if (rule[2] !== 100) continue;
           const minimum = Number.parseInt(rule[1], 10), allowEmpty = rule[4]?.allowEmpty !== false;
           for (let day = 0; day < days.length; day++) {
-            const count = scheduled.filter(lesson => lesson.te === rule[0] && lesson.d === day).reduce((sum, lesson) => sum + lesson.n, 0);
+            const count = scheduled.filter(lesson => teacherSetsOverlap(lesson.te, rule[0]) && lesson.d === day).reduce((sum, lesson) => sum + lesson.n, 0);
             if ((!allowEmpty || count > 0) && count < minimum) throw new Error(`Locked placements violate the minimum daily hours constraint for ${rule[0]}`);
           }
         }
@@ -3288,11 +3306,11 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
         ids.add(id);
         const ref=(value,roster)=>{const unwrap=(candidate,depth=0)=>{if(depth>3||candidate===undefined||candidate===null)return '';if(typeof candidate==='string'||typeof candidate==='number')return String(candidate).trim();if(typeof candidate==='object'&&!Array.isArray(candidate)){for(const key of ['name','Name','label','Label','value','Value','studentSet','student_set','studentSetName','studentsSetName']){const nested=candidate[key];if(nested!==undefined&&nested!==null){const result=unwrap(nested,depth+1);if(result)return result;}}}if(Array.isArray(candidate)&&candidate.length===1)return unwrap(candidate[0],depth+1);return '';};const fold=name=>String(name??'').normalize('NFKC').replace(/[\p{Cf}\u200B-\u200D\uFEFF]/gu,'').replace(/\s+/gu,' ').trim().toLocaleLowerCase(),name=unwrap(value),folded=fold(name),matches=roster.filter(entry=>fold(entry)===folded);return matches.length===1?matches[0]:name;};
         item.id=id;
-        item.te=ref(firstValue(item.te,item.teacher,item.Teacher,item.teacherName,item.teacher_name),nextResources.teach);
+        item.te=resourceRefLabel(resourceRefs(firstValue(item.te,item.teacher,item.Teacher,item.teacherName,item.teacher_name)).map(name=>ref(name,nextResources.teach)));
         item.su=ref(firstValue(item.su,item.subject,item.Subject,item.subjectName,item.subject_name),nextResources.subj);
         const rawTag=firstValue(item.tg,item.tag,item.Activity_Tag,item.activityTag,item.activity_tag);
         item.tg=ref(String(rawTag??'').trim()||'General',nextResources.tags);
-        item.st=ref(firstValue(item.st,item.studentSet,item.StudentSet,item.student_set,item.studentSetName,item.student_set_name,item.studentSetId,item.student_set_id,item.students,item.Students,item.studentsSet,item.students_set,item.studentsSetName,item.students_name),nextResources.stud);
+        item.st=resourceRefLabel(resourceRefs(firstValue(item.st,item.studentSet,item.StudentSet,item.student_set,item.studentSetName,item.student_set_name,item.studentSetId,item.student_set_id,item.students,item.Students,item.studentsSet,item.students_set,item.studentsSetName,item.students_name)).map(name=>ref(name,nextResources.stud)));
         item.du=Number(firstValue(item.du,item.duration,item.Duration,item.duration_hours));
         const rawActive=firstValue(item.on,item.active,item.Active);
         if(rawActive===undefined)item.on=1;
@@ -3302,10 +3320,10 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
         else throw new Error(`Activity ${id} has an invalid active state`);
         for(const alias of ['Id','ID','teacher','Teacher','teacherName','teacher_name','subject','Subject','subjectName','subject_name','tag','Activity_Tag','activityTag','activity_tag','studentSet','StudentSet','student_set','studentSetName','student_set_name','studentSetId','student_set_id','students','Students','studentsSet','students_set','studentsSetName','students_name','duration','Duration','duration_hours','active','Active'])delete item[alias];
         const invalid=[];
-        if(!nextResources.teach.includes(item.te))invalid.push('teacher');
+        if(!resourceRefs(item.te).length||resourceRefs(item.te).some(name=>!nextResources.teach.includes(name)))invalid.push('teacher');
         if(!nextResources.subj.includes(item.su))invalid.push('subject');
         if(!nextResources.tags.includes(item.tg))invalid.push('activity tag');
-        if(!nextResources.stud.includes(item.st))invalid.push(`student set${item.st?` "${item.st.slice(0,80)}"`:''}`);
+        if(!resourceRefs(item.st).length||resourceRefs(item.st).some(name=>!nextResources.stud.includes(name)))invalid.push(`student set${item.st?` "${item.st.slice(0,80)}"`:''}`);
         if(!Number.isInteger(item.du)||item.du<1||item.du>6)invalid.push('duration');
         if(invalid.length)throw new Error(`Activity ${id} has an invalid ${invalid.join(', ')} reference or value`);
         if(JSON.stringify(item)!==JSON.stringify(activity))normalizedActivityCount++;
@@ -3322,9 +3340,9 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
       if (new Set(nextSchedule.map(item => item.id)).size !== nextSchedule.length) throw new Error('The backup repeats an activity in its timetable');
       for (let i = 0; i < nextSchedule.length; i++) {
         const lesson = nextSchedule[i];
-        if (nextSchedule.slice(0, i).some(other => ov(lesson, other) && (lesson.te === other.te || lesson.r === other.r || studentSetsOverlap(lesson.st, other.st, nextStudentMeta)))) throw new Error('The backup timetable contains a teacher, student, or room clash');
+        if (nextSchedule.slice(0, i).some(other => ov(lesson, other) && (teacherSetsOverlap(lesson.te, other.te) || lesson.r === other.r || studentSetsOverlap(lesson.st, other.st, nextStudentMeta)))) throw new Error('The backup timetable contains a teacher, student, or room clash');
         const capacity=roomCapacityFor(lesson.r,nextConstraints);if(capacity>0&&studentSetSize(lesson.st,nextStudentMeta)>capacity)throw new Error(`Timetable activity ${lesson.id} exceeds room capacity`);
-        const unavailable = nextConstraints['Teachers not available'].some(rule => rule[3] && rule[0] === lesson.te && rule[4]?.d === lesson.d && lesson.h < rule[4].hEnd && lesson.h + lesson.n > rule[4].hStart) || nextConstraints['Students not available'].some(rule => rule[3] && studentSetsOverlap(rule[0], lesson.st, nextStudentMeta) && rule[4]?.d === lesson.d && lesson.h < rule[4].hEnd && lesson.h + lesson.n > rule[4].hStart) || nextConstraints['Rooms not available'].some(rule => rule[3] && rule[0] === lesson.r && rule[4]?.d === lesson.d && lesson.h < rule[4].hEnd && lesson.h + lesson.n > rule[4].hStart);
+        const unavailable = nextConstraints['Teachers not available'].some(rule => rule[3] && teacherSetsOverlap(rule[0], lesson.te) && rule[4]?.d === lesson.d && lesson.h < rule[4].hEnd && lesson.h + lesson.n > rule[4].hStart) || nextConstraints['Students not available'].some(rule => rule[3] && studentSetsOverlap(rule[0], lesson.st, nextStudentMeta) && rule[4]?.d === lesson.d && lesson.h < rule[4].hEnd && lesson.h + lesson.n > rule[4].hStart) || nextConstraints['Rooms not available'].some(rule => rule[3] && rule[0] === lesson.r && rule[4]?.d === lesson.d && lesson.h < rule[4].hEnd && lesson.h + lesson.n > rule[4].hStart);
         if (unavailable) throw new Error(`Timetable activity ${lesson.id} falls inside an unavailable time`);
         if (nextConstraints['Break times'].some(rule => rule[3] && rule[4]?.d === lesson.d && lesson.h <= rule[4].h && lesson.h + lesson.n > rule[4].h)) throw new Error(`Timetable activity ${lesson.id} overlaps a break time`);
       }
@@ -3377,7 +3395,7 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
       for (const rule of nextConstraints['Teachers max days']) {
         if (rule[2] !== 100) continue;
         const maximum = Number.parseInt(rule[1], 10);
-        if (new Set(nextSchedule.filter(lesson => lesson.te === rule[0]).map(lesson => lesson.d)).size > maximum) throw new Error(`The backup timetable exceeds the maximum days for ${rule[0]}`);
+        if (new Set(nextSchedule.filter(lesson => teacherSetsOverlap(lesson.te, rule[0])).map(lesson => lesson.d)).size > maximum) throw new Error(`The backup timetable exceeds the maximum days for ${rule[0]}`);
       }
       for (const rule of nextConstraints['Students max days']) {
         if (rule[2] !== 100) continue;
@@ -3388,7 +3406,7 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
         if (rule[3] && rule[2] === 100 && continuousHoursExcess(nextSchedule, field, rule[0], Number.parseInt(rule[1],10), nextStudentMeta, nextResources.days, nextResources.hours,rule[4]?.activityTag||'') > 0) throw new Error(`The backup timetable exceeds the maximum consecutive hours for ${rule[0]}${rule[4]?.activityTag?` (${rule[4].activityTag})`:''}`);
       }
       for (const [category,field] of [['Teachers max span','te'],['Students max span','st']]) for (const rule of nextConstraints[category]) if (rule[3] && rule[2] === 100 && dailySpanExcess(nextSchedule,field,rule[0],Number.parseInt(rule[1],10),nextStudentMeta,nextResources.days,field==='te'&&rule[4]?.allowOneDayExceptionPlusOne===true,maxChangeUnit(rule[1])==='real day',nextResources.hours) > 0) throw new Error(`The backup timetable exceeds the maximum daily span for ${rule[0]}`);
-      for (const rule of nextConstraints['Teachers min days']) if (rule[3] && rule[2] === 100 && nextSchedule.length === nextActivities.filter(item => item.on).length && new Set(nextSchedule.filter(lesson => lesson.te === rule[0]).map(lesson => lesson.d)).size < Number.parseInt(rule[1],10)) throw new Error(`The backup timetable violates minimum days per week for ${rule[0]}`);
+      for (const rule of nextConstraints['Teachers min days']) if (rule[3] && rule[2] === 100 && nextSchedule.length === nextActivities.filter(item => item.on).length && new Set(nextSchedule.filter(lesson => teacherSetsOverlap(lesson.te, rule[0])).map(lesson => lesson.d)).size < Number.parseInt(rule[1],10)) throw new Error(`The backup timetable violates minimum days per week for ${rule[0]}`);
       for (const rule of nextConstraints['Students min days']) if (rule[3] && rule[2] === 100 && nextSchedule.length === nextActivities.filter(item => item.on).length && new Set(nextSchedule.filter(lesson => studentSetsOverlap(lesson.st,rule[0],nextStudentMeta)).map(lesson => lesson.d)).size < Number.parseInt(rule[1],10)) throw new Error(`The backup timetable violates minimum days per week for student set ${rule[0]}`);
       for(const [category,field] of [['Teachers max room changes','te'],['Students max room changes','st']])for(const rule of nextConstraints[category])if(rule[3]&&rule[2]===100&&roomChangesExcess(nextSchedule,field,rule[0],Number.parseInt(rule[1],10),nextStudentMeta,nextResources.days,maxChangeUnit(rule[1]))>0)throw new Error(`The backup timetable exceeds maximum room changes for ${rule[0]}`);
       for(const [category,field] of [['Teachers max building changes','te'],['Students max building changes','st']])for(const rule of nextConstraints[category])if(rule[3]&&rule[2]===100&&buildingChangesExcess(nextSchedule,field,rule[0],Number.parseInt(rule[1],10),nextStudentMeta,nextResources.days,maxChangeUnit(rule[1]),nextConstraints,rule[4]?.hStart!==undefined?rule[4]:null)>0)throw new Error(`The backup timetable exceeds maximum building changes for ${rule[0]}`);
@@ -3403,7 +3421,7 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
           if (rule[2] !== 100) continue;
           const minimum = Number.parseInt(rule[1], 10), allowEmpty = rule[4]?.allowEmpty !== false;
           for (let day = 0; day < nextResources.days.length; day++) {
-            const count = nextSchedule.filter(lesson => lesson.te === rule[0] && lesson.d === day).reduce((sum, lesson) => sum + lesson.n, 0);
+            const count = nextSchedule.filter(lesson => teacherSetsOverlap(lesson.te, rule[0]) && lesson.d === day).reduce((sum, lesson) => sum + lesson.n, 0);
             if ((!allowEmpty || count > 0) && count < minimum) throw new Error(`The backup timetable violates the minimum daily hours constraint for ${rule[0]}`);
           }
         }
@@ -3604,7 +3622,7 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
     function actRows() {
       const q = S.q.toLowerCase();
       return acts
-        .filter(a => (S.tf === 'All' || a.te === S.tf) && (a.su + a.te + a.st + a.tg + a.id).toLowerCase().includes(q))
+        .filter(a => (S.tf === 'All' || teacherSetsOverlap(a.te, S.tf)) && (a.su + a.te + a.st + a.tg + a.id).toLowerCase().includes(q))
         .map(a => `
           <tr data-a="pick" data-id="${a.id}" class="${S.sel === a.id ? 'sel' : ''}">
             <td>${a.id}</td>
@@ -3647,13 +3665,13 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
             <div class="card f">
               <h2>Edit activity #${a.id}</h2>
               <label for="e1">Teacher</label>
-              <select id="e1">${opt(L.teach, a.te)}</select>
+              <select id="e1" multiple size="${Math.min(5,Math.max(2,L.teach.length))}" aria-label="${S.lang ? 'Walimu; chagua mmoja au zaidi' : 'Teachers; select one or more'}">${opt(L.teach, a.te, true)}</select>
               <label for="e2">Subject</label>
               <select id="e2">${opt(L.subj, a.su)}</select>
               <label for="e3">Activity tag</label>
               <select id="e3">${opt(L.tags, a.tg)}</select>
               <label for="e4">Student set</label>
-              <select id="e4">${opt(L.stud, a.st)}</select>
+              <select id="e4" multiple size="${Math.min(5,Math.max(2,L.stud.length))}" aria-label="${S.lang ? 'Makundi ya wanafunzi; chagua moja au zaidi' : 'Student sets; select one or more'}">${opt(L.stud, a.st, true)}</select>
               <label for="e5">Duration (hours)</label>
               <input id="e5" type="number" min="1" max="6" value="${a.du}">
               <p style="display:flex;gap:8px;margin-top:14px">
@@ -3807,7 +3825,7 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
       const key = { stud: 'st', teach: 'te', room: 'r' }[m];
       const ents = m === 'stud' ? L.stud : m === 'teach' ? L.teach : L.room;
       if (!ents.includes(S.ent)) S.ent = ents[0];
-      const lessons = LS.filter(l => m === 'stud' ? studentSetsOverlap(l.st, S.ent) : l[key] === S.ent);
+      const lessons = LS.filter(l => m === 'stud' ? studentSetsOverlap(l.st, S.ent) : teacherSetsOverlap(l[key], S.ent));
       const sel = S.ls;
 
       return header(
@@ -3891,7 +3909,9 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
           'Import .fet': 'Ingiza .fet', 'Save backup': 'Hifadhi nakala', 'Open backup': 'Fungua nakala',
           'Import FET .fet': 'Ingiza FET .fet',
           'Students': 'Wanafunzi', 'Teachers': 'Walimu', 'Rooms': 'Vyumba', 'Add': 'Ongeza',
-          'CSV template': 'Kiolezo cha CSV', 'Import CSV': 'Ingiza CSV'
+          'CSV template': 'Kiolezo cha CSV', 'Import CSV': 'Ingiza CSV',
+          'Teacher': 'Mwalimu', 'Student set': 'Kundi la wanafunzi', 'Activity tag': 'Lebo ya shughuli',
+          'Each FET activity couples Teacher + Subject + Activity Tag + Student Set + Duration.': 'Kila shughuli ya FET huunganisha mwalimu, somo, lebo ya shughuli, kundi la wanafunzi na muda.'
         };
         $('#main').querySelectorAll('button').forEach(b => {
           const label = b.textContent.trim();
@@ -4065,10 +4085,10 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
       else if (a === 'save') {
         const x = acts.find(x => x.id === S.sel);
         if (!x) return;
-        x.te = $('#e1').value;
+        x.te = resourceRefLabel([...$('#e1').selectedOptions].map(option => option.value));
         x.su = $('#e2').value;
         x.tg = $('#e3').value;
-        x.st = $('#e4').value;
+        x.st = resourceRefLabel([...$('#e4').selectedOptions].map(option => option.value));
         x.du = Math.max(1, Math.min(6, +$('#e5').value || 1));
         LS = LS.filter(l => l.id !== x.id);
         note(`Saved activity #${x.id}`, `${x.te} — ${x.su}`);
@@ -4120,7 +4140,7 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
         if (o.h + l.n > L.hours.length) return toast('Does not fit within the working day hours', true);
         const c = clash(l, o);
         if (c.length) {
-          const who = c[0].te === l.te ? c[0].te : c[0].r === l.r ? c[0].r : `${c[0].st} student set`;
+          const who = teacherSetsOverlap(c[0].te, l.te) ? resourceRefLabel(c[0].te) : c[0].r === l.r ? c[0].r : `${resourceRefLabel(c[0].st)} student set`;
           return toast(`Clash with ${c[0].t} (${who})`, true);
         }
         if (sameStartGroupsFor(l.id).some(rule => rule[2] === 100 && rule[4].ids.some(id => id !== l.id && LS.some(other => other.id === id && (other.d !== o.d || other.h !== o.h))))) return toast('This activity must start with its linked activities', true);
@@ -4154,7 +4174,7 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
         if(C['Activities min gaps'].some(rule=>rule[3]&&rule[2]===100&&activitiesMinGapsExcess(proposed,rule)>activitiesMinGapsExcess(schedule,rule)))return toast('That move violates minimum gaps between activities',true);
         if(C['Activities min days'].some(rule=>rule[3]&&rule[2]===100&&activitiesMinDaysExcess(proposed,rule)>activitiesMinDaysExcess(schedule,rule)))return toast('That move violates minimum days between selected activities',true);
         if(C['Min days between'].some(rule=>rule[3]&&rule[2]===100&&(()=>{const relevant=proposed.filter(item=>item.t===rule[0]),minimum=Number.parseInt(rule[1],10)||0;return relevant.some((item,index)=>relevant.slice(index+1).some(other=>Math.abs(item.d-other.d)<minimum));})()))return toast('That move violates a compulsory subject minimum-days rule',true);
-        if (S.conf === 0 && C['Teachers min days'].some(rule => rule[3] && rule[2] === 100 && new Set(proposed.filter(item => item.te === rule[0]).map(item => item.d)).size < Number.parseInt(rule[1],10))) return toast('That move violates a compulsory teacher minimum-days rule', true);
+        if (S.conf === 0 && C['Teachers min days'].some(rule => rule[3] && rule[2] === 100 && new Set(proposed.filter(item => teacherSetsOverlap(item.te, rule[0])).map(item => item.d)).size < Number.parseInt(rule[1],10))) return toast('That move violates a compulsory teacher minimum-days rule', true);
         if (S.conf === 0 && C['Students min days'].some(rule => rule[3] && rule[2] === 100 && new Set(proposed.filter(item => studentSetsOverlap(item.st,rule[0])).map(item => item.d)).size < Number.parseInt(rule[1],10))) return toast('That move violates a compulsory student-set minimum-days rule', true);
         if (S.conf === 0 && [['Teachers min hours','te'],['Students min hours','st']].some(([category,field]) => C[category].some(rule => rule[3] && rule[2] === 100 && L.days.some((_,day) => { const count=dailyHoursFor(proposed,field,rule[0],day); return (!rule[4]?.allowEmpty || count>0) && count<Number.parseInt(rule[1],10); })))) return toast('That move violates a compulsory minimum daily-hours rule', true);
         l.d = o.d; l.h = o.h;

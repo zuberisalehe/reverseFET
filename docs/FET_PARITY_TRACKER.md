@@ -1,14 +1,16 @@
 # FET 7.14.2 Parity Tracker
 
 **Snapshot date:** 2027-01-03
-**Current estimated parity:** **90%**
+**Current estimated parity:** **92%**
 **Previous estimate:** 76% (99% was an earlier overestimate of full FET compatibility)
 
 **Solver improvement note:** Complete schedules now receive a bounded local-polish pass over unlocked activities. It preserves the app's modeled hard rules and keeps only moves that lower ATC's modeled soft-penalty estimate. This does not change the 71% planning estimate: it neither expands FET constraint coverage nor demonstrates equivalent optimization quality.
 
 **Interchange improvement note:** FET global teacher/student max room-change and building-change constraints for day/week scopes are now recognized and expanded against the imported resource roster. The parity estimate remains 71% until a native FET fixture is imported, exported, opened/saved by FET 7.14.2, and compared semantically.
 
-**Multi-resource activity finding (2027-01-03):** Read-only inspection of `C:\Users\Dell\Downloads\full-university-ingestion.fet` found six activities with multiple `Teacher` or `Students` elements. The current importer rejects any such activity (HTML importer around line 2617), so this real FET project cannot be preserved/imported end to end. This is a cross-cutting input, solver, manual-edit, CSV, and `.fet` interchange gap. FET itself is not installed/discoverable in this PC session, and Python/Java runtimes are not available on PATH, so native round-trip or backend verification of new work could not be performed here.
+**Multi-resource activity finding and update (2027-01-03):** Read-only inspection of `C:\Users\Dell\Downloads\full-university-ingestion.fet` found six activities with multiple `Teacher` or `Students` elements. The prior importer rejected these shapes; follow-up implementation now handles repeated teacher/student nodes and reference sets across the listed paths. The real sample has not yet completed browser import/solve/export, and native FET save/reimport remains unverified.
+
+**Multi-resource implementation update (2027-01-03):** Activity teacher and student-set values now retain multiple references; the Activities editor has multi-select controls; CSV import accepts ` | ` separated references; the FET adapter reads and writes repeated `<Teacher>` and `<Students>` nodes. Shared overlap checks now include multi-resource teacher/student clashes, teacher availability, capacity union, and modeled teacher constraint paths. JavaScript syntax passed, eight focused helper/import/export checks passed, and Chrome showed both multi-select controls. The 28-activity sample was structurally inspected (6 multi-resource activities, 25 time constraints, 13 space constraints), but was not imported and solved in the browser; native FET save/reimport remains unverified. The weighted planning estimate is 92%, not a compatibility certificate.
 
 **Global time-rule note:** Supported global FET teacher/student max gaps, hours, span, min/max days, and minimum daily hours now use the same roster expansion path. Teacher rules expand to all teachers and student rules to leaf sets. The weighted estimate stays at 71% until these families pass the native 7.14.2 round-trip fixture.
 
@@ -42,12 +44,12 @@ The percentage is a planning estimate, not a compatibility certificate. It is a 
 
 | Area | Weight | Current completion estimate | Weighted points | Evidence / limit |
 |---|---:|---:|---:|---|
-| Input model and data-entry modules | 20% | 90% | 18.0 | Common institution, resource, nested student-set, activity, and many constraint inputs are implemented. The inspected FET sample has six activities with multiple teachers/student sets that the importer rejects. |
-| Solver and constraint behavior | 30% | 90% | 27.0 | The browser solver models a substantial constraint subset, including paired real-day and activity-tag hour rules. It has not been shown equivalent to FET and cannot solve the rejected multi-resource activities. |
-| FET 7.14.2 project interchange | 25% | 92% | 23.0 | Many supported rule forms retain scope and XML types, but multi-teacher/multi-student activities are rejected; unsupported FET rule families and native save/reimport of newest tags also remain open. |
-| Manual timetable review and outputs | 15% | 90% | 13.5 | Grid review, move/lock, CSV, `.fet`, and printable outputs exist. Activities with multiple teachers/student sets cannot be represented for review and clash checking. |
+| Input model and data-entry modules | 20% | 94% | 18.8 | Activities retain multiple teachers and student sets; CSV accepts pipe-separated references and the editor exposes multi-select controls. The real FET sample has not yet been imported end to end. |
+| Solver and constraint behavior | 30% | 92% | 27.6 | Shared clash/availability, capacity, and modeled teacher constraint paths handle reference sets. Full solver execution on the multi-resource FET sample and equivalent FET quality remain unverified. |
+| FET 7.14.2 project interchange | 25% | 94% | 23.5 | Adapter code reads and writes repeated teacher/student nodes; many rule forms retain scope and XML types. Browser import/export round-trip on the sample, native FET save/reimport, and unsupported FET rule families remain open. |
+| Manual timetable review and outputs | 15% | 92% | 13.8 | Activities editor offers multi-select for both resource lists; grid moves and printable outputs use set-aware clash checks. Full multi-resource sample review remains unverified. |
 | Backend and operational readiness | 10% | 85% | 8.5 | Neon health/login, repaired cloud restore, automatic save confirmation, Git connection, and local H2 persistence have browser evidence. Broader persistence and operational checks remain open. |
-| **Total** | **100%** |  | **90.00% → 90%** | Planning estimate rounded to the nearest whole percent. It is not a compatibility certificate or a solver benchmark. |
+| **Total** | **100%** |  | **92.20% → 92%** | Planning estimate rounded to the nearest whole percent. It is not a compatibility certificate or a solver benchmark. |
 
 ## Constraint support snapshot
 
@@ -173,5 +175,5 @@ The downloaded university FET sample still cannot be imported as a whole because
 | 2026-12-31 | Added room-building assignment plus teacher/student-set maximum daily and weekly building-change constraints across solver scoring, hard checks, CSV, backups, and FET 7.14.2 XML. Input, interchange, and manual-review estimates remain conservative until native/browser round-trip with these rules passes; weighted total is 99.00%. | 99% |
 | 2026-12-31 | In Chrome, ran the solver on the 12-activity ATC project. It finished 12/12 with zero clashes. Exported and opened the printable HTML and timetable XML; the HTML contained all 12 activity rows and the XML parsed with 12 activities. Weighted estimate stays 99% because building-rule round-trip and other FET gaps remain. | 99% |
 | 2026-12-31 | Inspected the linked FET tutorial’s generated report. Changed printable HTML to use one timetable grid per student set with days as rows and hourly periods as columns; multi-period activities span their full duration. Regenerated the sample and opened both HTML and timetable XML in Chrome; the HTML shows six student-set grids and the XML shows all 12 activities. Parity estimate stays 99% because other FET feature gaps remain. | 99% |
-| 2027-01-03 | Inspected `full-university-ingestion.fet` read-only and found six multi-teacher/multi-student activities rejected by the current importer. Recalculated the planning estimate from 95% to 90%; native FET and backend runtimes were not available in this PC session for round-trip verification. | 90% |
+| 2027-01-03 | Inspected `full-university-ingestion.fet` read-only and found six multi-teacher/multi-student activities. Added list-aware activity representation, editor controls, CSV parsing, repeated FET XML nodes, and shared resource overlap checks. JavaScript syntax, eight focused helper/import/export checks, and Chrome editor rendering passed; full sample import/solve/export and native FET round-trip remain unverified. Weighted estimate: 92.20%, rounded to 92%. | 92% |
 | 2026-12-31 | Chrome did not apply XSLT and the separately downloaded CSS sidecar was missing from the user’s downloaded XML. Replaced the export with a self-contained XHTML document serialized as XML; opened the sample in Chrome and confirmed it renders the timetable grid without a sidecar. |

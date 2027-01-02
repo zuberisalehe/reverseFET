@@ -1,5 +1,12 @@
 # Documentation Change Log and Update Policy
 
+## 2027-01-03 — Add multi-resource activity support
+
+- Preserve multiple teacher/student-set references in activities, CSV, and repeated FET XML nodes; add multi-select activity editor controls.
+- Use set-aware overlap and student-capacity checks in shared solver, availability, validation, and grid paths.
+- Verify JavaScript syntax, eight focused helper/import/export checks, and the Chrome editor controls. Keep full sample import/solve/export and native FET round-trip open; update weighted planning estimate to 92%.
+- Update SRS, SDD, architecture diagram, and parity tracker.
+
 ## 2027-01-03 — Record multi-resource activity gap
 
 - Inspect the full university FET sample and identify six activities with multiple teacher and/or student-set nodes rejected by the importer.
