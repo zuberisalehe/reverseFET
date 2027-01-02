@@ -1,7 +1,7 @@
 # Software Requirements Specification (SRS)
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Document version:** 0.52
+**Document version:** 0.53
 **Status:** Current implementation baseline  
 **Last updated:** 2026-12-31
 
@@ -14,6 +14,10 @@ Production verification: the public Vercel app returned HTTP 200, `/api/health` 
 ## Storage feedback addendum (0.52)
 
 Save/load feedback now names the active provider reported by `/api/health` (for example, Neon or H2) instead of incorrectly labeling all failures as H2. If a cloud project load fails after identifying the provider, the app displays a warning before falling back to browser storage.
+
+## Solver review addendum (0.53)
+
+After solving, the UI reports an ATC modeled soft-rule penalty for the completed or best partial timetable. For complete schedules, a bounded local-polish pass tries legal single-activity moves and keeps moves that reduce the score. Lower values indicate fewer penalties under the modeled rules. The score is an estimate, not FET's native cost function and not a guarantee of equivalent timetable quality; the pass does not globally optimize the schedule.
 
 ## 1. Purpose
 
@@ -83,6 +87,7 @@ Status values: **Implemented** means present in the current HTML; **Partial** me
 | FR-25 | Users shall be able to set minimum daily hours for student sets, with optional empty days. | Implemented in the solver, CSV, backup, and FET adapter. |
 | FR-26 | Users shall be able to limit teacher/student-set room changes per day or week and require selected activities to use the same room when consecutive. | Implemented in solver, manual checks, CSV, backup, and FET XML paths. |
 | FR-43 | Storage errors shall identify the active provider so users can distinguish Neon/PostgreSQL failures from local H2 failures; cloud-load fallback to browser storage shall be visible. | Implemented using the provider label returned by `/api/health` and a visible warning on load failure. |
+| FR-44 | After solving, users shall see a modeled soft-rule penalty for the resulting timetable, with an explanation of its scope. | Implemented for the completed or best partial schedule; complete schedules also receive bounded legal local polish. The score is explicitly labeled as an ATC estimate and not native FET cost. |
 | FR-27 | Room capacities shall be imported from and exported to FET room records, preserved in CSV/backup, and enforced when the solver selects a room. | Implemented; the ATC default is 40 when no room capacity rule exists. |
 | FR-42 | Users shall assign rooms to named buildings and limit teacher/student-set building changes per day or week; these rules shall affect solving and manual moves and round-trip through CSV, backup, and FET XML. | Implemented; native/browser round-trip with building rules is still pending. |
 | FR-28 | Users shall be able to limit the number of distinct rooms used by a selected activity group. | Implemented in solver, manual checks, CSV, backup, and FET XML paths. |
@@ -201,5 +206,6 @@ The app does not currently support every FET activity, time, space, or student c
 | 0.49 | 2026-12-31 | Improved solver diagnostics with cause counts and practical next steps for activities that cannot be placed. |
 | 0.50 | 2026-12-31 | Added room-building assignments and daily/weekly teacher and student-set building-change limits across the solver, CSV, backups, manual moves, and FET XML. |
 | 0.52 | 2026-12-31 | Added provider-aware storage failure feedback and clarified Neon project save/restore as unverified until a cloud round-trip is exercised. |
+| 0.53 | 2026-12-31 | Added a post-solve modeled soft-rule penalty estimate and documented that it is not native FET cost. |
 
 Related documents: [Software Design Description](SDD.md), [System Architecture](SYSTEM_ARCHITECTURE.md), [FET Parity Tracker](FET_PARITY_TRACKER.md), [Documentation Change Log](DOCUMENTATION_CHANGELOG.md).

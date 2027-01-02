@@ -1,7 +1,7 @@
 # Software Design Description (SDD)
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Document version:** 0.52
+**Document version:** 0.53
 **Last updated:** 2026-12-31
 
 ## Cloud persistence addendum (0.51)
@@ -13,6 +13,10 @@ Production verification observed a successful Neon health response, a successful
 ## Storage feedback addendum (0.52)
 
 The UI uses the provider name returned by the health endpoint in save and load failure messages. If a cloud project load fails after the provider is identified, the UI shows a warning before it falls back to browser storage.
+
+## Solver review addendum (0.53)
+
+When the run ends, `solverModeledSoftPenalty` walks the resulting placements in stable activity-ID order, reconstructs each matching time/room candidate, and accumulates the same incremental weighted penalties used by candidate ranking. A complete schedule then enters at most two deterministic polish passes, each considering up to 1,000 non-current day/hour/room options across unlocked activities. Every accepted move must preserve all modeled hard rules and strictly reduce the aggregate modeled score; locked placements are excluded. The solver message reports the final score and accepted pass count. Partial schedules receive a score but no polish. This is a bounded local search, not native FET cost and not a global optimum.
 
 ## 1. Design overview
 
@@ -63,7 +67,7 @@ The FET XML importer walks direct nested `Year`, `Group`, and `Subgroup` element
 
 ## 4. Solver design
 
-The solver builds feasible time/room candidates for active activities, checks hard conflicts and modeled availability, considers gap/minimum-days rules, orders constrained activities, and searches with backtracking plus recovery heuristics. The search runs in chunks so the browser can update progress and respond to the user. A best partial placement can be retained when a complete schedule cannot be found. Diagnostics report why remaining activities have no currently usable choice.
+The solver builds feasible time/room candidates for active activities, checks hard conflicts and modeled availability, considers gap/minimum-days rules, orders constrained activities, and searches with backtracking plus recovery heuristics. The search runs in chunks so the browser can update progress and respond to the user. A best partial placement can be retained when a complete schedule cannot be found. Diagnostics report why remaining activities have no currently usable choice. Complete schedules receive a bounded post-search single-activity local-polish pass; partial schedules skip it. At completion, the UI calculates and reports a deterministic modeled soft-rule penalty using the candidate-scoring function. The score is not native FET's cost calculation and the local search does not establish a global optimum.
 
 The solver is a JavaScript implementation for this app. It is not the native FET engine and does not implement the full FET constraint catalogue. Its output is “complete” only relative to the app's modeled hard rules. Review every partial result and validate important `.fet` output in FET itself.
 
@@ -219,5 +223,6 @@ When editing the app, inspect and update all relevant areas:
 | 0.49 | 2026-12-31 | Specified cause-based, actionable solver diagnostics for empty domains and clashes with placed lessons. |
 | 0.50 | 2026-12-31 | Added room-building metadata and building-change constraint evaluation, validation, backup, CSV, and FET XML mappings. |
 | 0.52 | 2026-12-31 | Documented provider-aware save/load errors and clarified local H2 versus cloud Neon behavior and remaining verification boundaries. |
+| 0.53 | 2026-12-31 | Added a bounded post-solve local-polish stage and documented the modeled score's limits relative to native FET cost and global optimization. |
 
 Related documents: [SRS](SRS.md), [System Architecture](SYSTEM_ARCHITECTURE.md), [FET Parity Tracker](FET_PARITY_TRACKER.md), [Documentation Change Log](DOCUMENTATION_CHANGELOG.md).

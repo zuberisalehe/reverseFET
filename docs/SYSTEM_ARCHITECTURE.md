@@ -1,7 +1,7 @@
 # System Architecture
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Architecture document version:** 0.52
+**Architecture document version:** 0.53
 **Last updated:** 2026-12-31
 
 ## Cloud persistence addendum (0.51)
@@ -13,6 +13,10 @@ The production check confirmed the Neon health route and admin login. The databa
 ## Storage feedback addendum (0.52)
 
 The UI labels project save/load failures with the provider name reported by the health API. A cloud project-load failure is shown to the user before browser-storage fallback, so missing cloud state is not silent.
+
+## Solver review addendum (0.53)
+
+The solver output path includes a post-solve evaluator that applies the candidate scoring function to the returned complete or best partial schedule in stable activity-ID order. Complete schedules receive up to two bounded passes over unlocked activities; legal single-activity moves are kept only when they lower the modeled score. The numeric result and accepted pass count are shown with an explicit scope note. This is an ATC estimate and does not claim native FET cost equivalence or global optimization.
 
 ## 1. Context and deployment boundary
 
@@ -49,11 +53,13 @@ flowchart TB
     AppState[Application state<br/>resources, activities, rules, placements]
     Domain[Domain services<br/>validation, hierarchy, clashes, daily and continuous-hour rules]
     Engine[Timetable engine<br/>candidate generation, scoring, search, diagnostics]
+    Review[Post-solve modeled soft-rule penalty review]
     Adapters[Format adapters<br/>CSV, FET XML, timetable XML, project JSON]
     Platform[Browser platform APIs<br/>File input, Blob/download, localStorage, print]
     Presentation <--> AppState
     AppState <--> Domain
     Domain <--> Engine
+    Engine --> Review --> Presentation
     AppState <--> Adapters
     Presentation --> Platform
     Adapters <--> Platform
@@ -77,7 +83,7 @@ flowchart TB
 | Presentation | Screenshot-guided workspace dashboard, persistent/collapsible sidebar and top bar, module views, Sky/Dark and language controls, workspace search, timetable grid, inline feedback. | View functions, delegated action handlers, CSS. Sidebar state is kept in browser preferences. |
 | Application state | Holds the current institution, resources, constraints, activities, schedule, preferences, and solver progress. | `L`, `studentMeta`, `acts`, `C`, `LS`, `S`. |
 | Domain services | Resource references, student ancestry/overlap, clash checks, teacher/student/room availability, break slots, same-start and complete-overlap activity groups, subject/tag room preference sets and teacher/student home rooms, gap/day limits, preferred time-slot lists, occupied-slot group limits, daily maximum-hours, teacher/student maximum-days, minimum-hours, and exact activity time/room preferences. | Helpers including `studentSetsOverlap`, `clash`, `overlapsBreak`, `sameStartGroupsFor`, `activitiesCompleteOverlapViolations`, `preferredRoomRulesFor`, `preferredSlotRuleAllows`, `activitiesMaxOccupiedSlotsExcess`, `activitiesMinOccupiedSlotsDeficit`, `dailyHoursFor`, `maxDaysExcess`, and rule scoring. |
-| Timetable engine | Candidate generation, ranking, search, progress, recovery, and partial-result diagnostics. | Solver functions and scheduler callbacks. |
+| Timetable engine | Candidate generation, ranking, chunked search, recovery, partial-result diagnostics, bounded single-activity local polish, and modeled soft-rule review. | Solver functions and scheduler callbacks. Every polish move passes complete hard-rule validation. The review score is not native FET cost or a globally optimized objective. |
 | CSV adapter | Download module data/templates and parse/validate module imports. | `moduleCSV`, `parseCSV`, `importModuleCSV`. |
 | FET adapter | Read supported FET 7.14.2 projects and generate FET project XML. | `importFetProject`, `buildFetXML`. |
 | Timetable/backup adapters | Export a FET-style per-student-set HTML grid, flat CSV, self-contained grid XHTML/XML, and project backup; validate backup restore. | `timetableHTML`, `timetableCSV`, `timetableXML`, `downloadTimetable`. |
@@ -104,6 +110,8 @@ sequenceDiagram
     Solver-->>UI: Progress and best placement
   end
   Solver-->>State: Complete or partial schedule
+  Solver->>Rules: Re-evaluate modeled soft penalties
+  Rules-->>UI: ATC estimate and scope note
   User->>UI: Request export
   UI->>Export: Serialize selected format
   Export-->>User: Browser file download or print view
@@ -240,5 +248,6 @@ Two student sets conflict when they are equal or one is an ancestor of the other
 | 0.49 | 2026-12-31 | Documented cause-based solver diagnostics and their separation from hard-rule enforcement. |
 | 0.50 | 2026-12-31 | Documented room-to-building metadata and the building-change rule path through solver, interchange, and manual schedule checks. |
 | 0.52 | 2026-12-31 | Documented provider-aware storage errors and made the local H2/cloud Neon boundary explicit. |
+| 0.53 | 2026-12-31 | Added bounded local polish and modeled soft-rule review to the architecture; recorded the non-native cost and non-global optimization limits. |
 
 Related documents: [SRS](SRS.md), [SDD](SDD.md), [FET Parity Tracker](FET_PARITY_TRACKER.md), [Documentation Change Log](DOCUMENTATION_CHANGELOG.md).

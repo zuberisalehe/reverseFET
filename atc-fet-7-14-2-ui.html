@@ -1579,7 +1579,9 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
     let solverClock = null;
     let solverStartedAt = 0;
     let solverTotal = 0;
+    let solverPolishMoves = 0;
     const SOLVER_NODE_LIMIT = 250000;
+    const SOLVER_POLISH_CANDIDATE_LIMIT = 1000;
     const SOLVER_TIME_LIMIT_MS = 20000;
 
     function pickRoomPool(tag) {
@@ -1810,6 +1812,62 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
       return remaining.reduce((n, other) => n + (other.id !== act.id && (other.te === act.te || studentSetsOverlap(other.st, act.st) || (other.su === act.su && C['Min days between'].some(rule => rule[0] === act.su && rule[3]))) ? 1 : 0), 0);
     }
 
+    function solverModeledSoftPenalty(schedule) {
+      const prior = [];
+      let total = 0;
+      const ordered = [...schedule].sort((a,b) => a.id - b.id);
+      for (const lesson of ordered) {
+        const act = acts.find(item => item.id === lesson.id);
+        if (!act) continue;
+        const domain = solverDomains.get(act.id) || solverDomainFor(act);
+        const candidate = domain.find(item => item.lesson.d === lesson.d && item.lesson.h === lesson.h && item.lesson.r === lesson.r);
+        if (!candidate) continue;
+        const score = solverCandidateScore(act, candidate, prior);
+        if (Number.isFinite(score)) total += score;
+        prior.push(lesson);
+      }
+      return total;
+    }
+
+    function* polishTimetable(schedule) {
+      let current = schedule.map(lesson => ({...lesson}));
+      if (current.length !== solverTotal || !solverScheduleHardValid(current)) return current;
+      let currentScore = solverModeledSoftPenalty(current);
+      let explored = 0;
+      for (let pass = 0; pass < 2 && explored < SOLVER_POLISH_CANDIDATE_LIMIT; pass++) {
+        let bestSchedule = null;
+        let bestScore = currentScore;
+        for (const lesson of current) {
+          if (lesson.lock) continue;
+          const act = acts.find(item => item.id === lesson.id);
+          if (!act) continue;
+          const base = current.filter(item => item.id !== lesson.id);
+          for (const candidate of solverDomains.get(act.id) || solverDomainFor(act)) {
+            if (candidate.lesson.d === lesson.d && candidate.lesson.h === lesson.h && candidate.lesson.r === lesson.r) continue;
+            explored++;
+            solverNodes++;
+            yield {nodes:solverNodes, placed:current.length};
+            if (!solverCandidateAllowed(act, candidate, base)) continue;
+            const trial = [...base, candidate.lesson];
+            if (!solverScheduleHardValid(trial)) continue;
+            const score = solverModeledSoftPenalty(trial);
+            if (score + 0.000001 < bestScore) {
+              bestScore = score;
+              bestSchedule = trial;
+            }
+            if (explored >= SOLVER_POLISH_CANDIDATE_LIMIT) break;
+          }
+          if (explored >= SOLVER_POLISH_CANDIDATE_LIMIT) break;
+        }
+        if (!bestSchedule) break;
+        current = bestSchedule;
+        currentScore = bestScore;
+        solverPolishMoves++;
+        solverBest = current.map(lesson => ({...lesson}));
+      }
+      return current;
+    }
+
     function* searchTimetable(placed, remaining) {
       if (placed.length > solverBest.length) solverBest = placed.map(lesson => ({...lesson}));
       if (!remaining.length) return solverScheduleHardValid(placed) ? placed : null;
@@ -1960,11 +2018,12 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
         if (result) current = result;
         else unplaced.push(act);
       }
-      if (!unplaced.length && solverScheduleHardValid(current)) return current;
+      if (!unplaced.length && solverScheduleHardValid(current)) return yield* polishTimetable(current);
       // The recursive-swap pass follows FET's ejection-chain strategy. A
       // complete CSP backtrack pass is retained as a safety net for this
       // browser implementation when the bounded swap heuristic gets stuck.
-      return yield* searchTimetable(current, unplaced);
+      const found = yield* searchTimetable(current, unplaced);
+      return found ? yield* polishTimetable(found) : null;
     }
 
     function finishSolver(schedule, limited = false) {
@@ -1980,6 +2039,8 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
       const status = S.conf === 0 ? `Completed: placed all ${solverTotal} activities with no hard-rule conflicts.` : `Stopped with ${LS.length}/${solverTotal} activities placed${limited ? ` after ${solverNodes.toLocaleString()} search steps or the time limit` : ' because the hard constraints leave no complete timetable'}.`;
       const unplaced = acts.filter(act => act.on && !LS.some(lesson => lesson.id === act.id));
       S.msgs.unshift(...unplaced.slice(0, 6).map(act => ['c', diagnoseUnplacedActivity(act, LS)]));
+      const softPenalty = solverModeledSoftPenalty(LS);
+      S.msgs.unshift(['i', `Modeled soft-rule penalty: ${softPenalty.toLocaleString(undefined, {maximumFractionDigits:3})} (lower is better). Local polish accepted ${solverPolishMoves} legal single-activity improvement pass${solverPolishMoves === 1 ? '' : 'es'}. This ATC estimate covers modeled rules and is not FET's native cost.`]);
       S.msgs.unshift([S.conf === 0 ? 'i' : 'c', status]);
       note('Generated timetable', `${LS.length}/${solverTotal} placed; ${solverNodes.toLocaleString()} search steps`);
       toast(S.conf === 0 ? 'Timetable generated successfully' : 'No complete timetable found; review constraints', S.conf !== 0);
@@ -1998,6 +2059,7 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
       solverTotal = activeActs.length;
       solverBest = solverResult.map(lesson => ({...lesson}));
       solverNodes = 0;
+      solverPolishMoves = 0;
       solverDomains = new Map(solverQueue.map(act => [act.id, solverDomainFor(act)]));
       solverQueue.sort((a,b) => solverDomains.get(a.id).length - solverDomains.get(b.id).length || b.du - a.du || a.id - b.id);
       solverSearch = recursiveSwapSchedule(solverResult, solverQueue);

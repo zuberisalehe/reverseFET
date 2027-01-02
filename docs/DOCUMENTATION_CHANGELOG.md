@@ -1,5 +1,12 @@
 # Documentation Change Log and Update Policy
 
+## 2026-12-31 — Post-solve quality review
+
+- Added a bounded local-polish stage that tries legal single-activity moves and retains improvements to the modeled soft-rule score.
+- Added the final modeled penalty and accepted polish-pass count to solver completion messages; partial schedules remain review-only.
+- Labeled the score as an ATC estimate, clarified that lower is better, and documented that it is not FET's native cost or a globally optimized result.
+- Updated the SRS, SDD, and architecture flow; retained the existing parity estimate because this improvement does not add constraint coverage or establish native FET solver equivalence.
+
 ## 2026-12-31 — Provider-aware persistence feedback
 
 - Removed H2-only wording from shared save/load failure messages; they now display the active provider name reported by the backend.
