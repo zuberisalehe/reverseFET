@@ -1,5 +1,12 @@
 # Documentation Change Log and Update Policy
 
+## 2026-12-31 — Global FET room/building change constraints
+
+- Added import handling for global teacher and student maximum room-change and building-change constraints with daily or weekly scope.
+- Expanded each imported global rule to the current teacher/student-set roster so solver, CSV, backup, manual validation, and FET export share the existing per-resource behavior.
+- Documented that resources added later do not inherit the original global constraint automatically and that FET export uses equivalent individual constraints.
+- Kept the parity percentage unchanged until an all-constraints native FET fixture round-trip is exercised.
+
 ## 2026-12-31 — Post-solve quality review
 
 - Added a bounded local-polish stage that tries legal single-activity moves and retains improvements to the modeled soft-rule score.

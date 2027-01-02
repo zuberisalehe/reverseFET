@@ -1,7 +1,7 @@
 # Software Design Description (SDD)
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Document version:** 0.53
+**Document version:** 0.54
 **Last updated:** 2026-12-31
 
 ## Cloud persistence addendum (0.51)
@@ -18,6 +18,10 @@ The UI uses the provider name returned by the health endpoint in save and load f
 
 When the run ends, `solverModeledSoftPenalty` walks the resulting placements in stable activity-ID order, reconstructs each matching time/room candidate, and accumulates the same incremental weighted penalties used by candidate ranking. A complete schedule then enters at most two deterministic polish passes, each considering up to 1,000 non-current day/hour/room options across unlocked activities. Every accepted move must preserve all modeled hard rules and strictly reduce the aggregate modeled score; locked placements are excluded. The solver message reports the final score and accepted pass count. Partial schedules receive a score but no polish. This is a bounded local search, not native FET cost and not a global optimum.
 
+## Global resource-change import addendum (0.54)
+
+`importFetProject` recognizes FET global `ConstraintTeachersMaxRoomChangesPerDay/Week`, `ConstraintStudentsMaxRoomChangesPerDay/Week`, and matching `MaxBuildingChanges` forms. It validates the global limit against the calendar, then expands it to one existing app rule for every imported teacher or student set. Solver and other adapters continue using their per-resource implementations. FET export writes the expanded rules as individually named constraints, preserving current-roster semantics but not the original global XML node shape.
+
 ## 1. Design overview
 
 The browser UI remains one HTML document with embedded CSS and JavaScript. A separate Python/Flask backend serves that file and persists an app project snapshot through a storage adapter: H2 via a small Java source-file JDBC bridge locally, or Neon PostgreSQL through `psycopg` in Vercel. When the HTML is opened directly, it continues to use browser `localStorage` and file imports/exports.
@@ -28,7 +32,8 @@ flowchart TB
   State[In-memory state: L, acts, C, LS, studentMeta, S]
   Rules[Clash and constraint helpers]
   Solver[Client-side search engine]
-  Formats[CSV, JSON backup, timetable XML, FET XML]
+  Formats[CSV, JSON backup, timetable XML]
+  FetAdapter[FET XML + global resource-rule normalization]
   Browser[Browser APIs: File, Blob, localStorage, print]
   API[Python Flask API]
   H2[H2 file database]
@@ -36,7 +41,9 @@ flowchart TB
   State --> Rules
   Rules <--> Solver
   State <--> Formats
+  State <--> FetAdapter
   Formats <--> Browser
+  FetAdapter <--> Browser
   UI --> Browser
   UI <-->|same-origin HTTP| API
   API --> Store[Storage adapter]
@@ -224,5 +231,6 @@ When editing the app, inspect and update all relevant areas:
 | 0.50 | 2026-12-31 | Added room-building metadata and building-change constraint evaluation, validation, backup, CSV, and FET XML mappings. |
 | 0.52 | 2026-12-31 | Documented provider-aware save/load errors and clarified local H2 versus cloud Neon behavior and remaining verification boundaries. |
 | 0.53 | 2026-12-31 | Added a bounded post-solve local-polish stage and documented the modeled score's limits relative to native FET cost and global optimization. |
+| 0.54 | 2026-12-31 | Documented import and resource expansion of global FET room/building change limits. |
 
 Related documents: [SRS](SRS.md), [System Architecture](SYSTEM_ARCHITECTURE.md), [FET Parity Tracker](FET_PARITY_TRACKER.md), [Documentation Change Log](DOCUMENTATION_CHANGELOG.md).

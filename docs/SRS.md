@@ -1,7 +1,7 @@
 # Software Requirements Specification (SRS)
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Document version:** 0.53
+**Document version:** 0.54
 **Status:** Current implementation baseline  
 **Last updated:** 2026-12-31
 
@@ -18,6 +18,10 @@ Save/load feedback now names the active provider reported by `/api/health` (for 
 ## Solver review addendum (0.53)
 
 After solving, the UI reports an ATC modeled soft-rule penalty for the completed or best partial timetable. For complete schedules, a bounded local-polish pass tries legal single-activity moves and keeps moves that reduce the score. Lower values indicate fewer penalties under the modeled rules. The score is an estimate, not FET's native cost function and not a guarantee of equivalent timetable quality; the pass does not globally optimize the schedule.
+
+## Global resource-change constraints addendum (0.54)
+
+The FET importer accepts global teacher and student maximum room-change and building-change constraints for day and week scopes. It expands each rule into equivalent per-resource rules for the resources present in the imported project, so existing solver, move validation, backup, CSV, and export paths apply the same limit. Adding resources later does not automatically extend an imported global rule.
 
 ## 1. Purpose
 
@@ -90,6 +94,7 @@ Status values: **Implemented** means present in the current HTML; **Partial** me
 | FR-44 | After solving, users shall see a modeled soft-rule penalty for the resulting timetable, with an explanation of its scope. | Implemented for the completed or best partial schedule; complete schedules also receive bounded legal local polish. The score is explicitly labeled as an ATC estimate and not native FET cost. |
 | FR-27 | Room capacities shall be imported from and exported to FET room records, preserved in CSV/backup, and enforced when the solver selects a room. | Implemented; the ATC default is 40 when no room capacity rule exists. |
 | FR-42 | Users shall assign rooms to named buildings and limit teacher/student-set building changes per day or week; these rules shall affect solving and manual moves and round-trip through CSV, backup, and FET XML. | Implemented; native/browser round-trip with building rules is still pending. |
+| FR-45 | The application shall import FET global teacher/student room-change and building-change day/week constraints and preserve their effect across schedule generation and export. | Implemented by expanding the global rule to the imported resource roster; additional resources added later require explicit rules. |
 | FR-28 | Users shall be able to limit the number of distinct rooms used by a selected activity group. | Implemented in solver, manual checks, CSV, backup, and FET XML paths. |
 | FR-21 | The solver and FET adapters shall support teacher minimum hours per day with FET's Allow_Empty_Days setting, including CSV import/export. | Implemented for supported activity durations; native FET round-trip still needs validation. |
 | FR-22 | The solver and FET adapters shall support exact activity preferred starting times, including soft preferences and hard 100% preferences, in CSV and `.fet` XML. | Implemented; multiple alternative slots per activity are not yet represented. Native FET round-trip still needs validation. |
@@ -207,5 +212,6 @@ The app does not currently support every FET activity, time, space, or student c
 | 0.50 | 2026-12-31 | Added room-building assignments and daily/weekly teacher and student-set building-change limits across the solver, CSV, backups, manual moves, and FET XML. |
 | 0.52 | 2026-12-31 | Added provider-aware storage failure feedback and clarified Neon project save/restore as unverified until a cloud round-trip is exercised. |
 | 0.53 | 2026-12-31 | Added a post-solve modeled soft-rule penalty estimate and documented that it is not native FET cost. |
+| 0.54 | 2026-12-31 | Added FET global teacher/student room-change and building-change day/week import support through resource-roster expansion. |
 
 Related documents: [Software Design Description](SDD.md), [System Architecture](SYSTEM_ARCHITECTURE.md), [FET Parity Tracker](FET_PARITY_TRACKER.md), [Documentation Change Log](DOCUMENTATION_CHANGELOG.md).

@@ -2512,8 +2512,8 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
         'ConstraintTeacherMaxDaysPerWeek',
         'ConstraintTeacherMinHoursDaily',
         'ConstraintTeacherMaxHoursDaily','ConstraintStudentsSetMaxHoursDaily','ConstraintStudentsSetMinHoursDaily',
-        'ConstraintTeacherMaxRoomChangesPerDay','ConstraintStudentsSetMaxRoomChangesPerDay','ConstraintTeacherMaxRoomChangesPerWeek','ConstraintStudentsSetMaxRoomChangesPerWeek',
-        'ConstraintTeacherMaxBuildingChangesPerDay','ConstraintStudentsSetMaxBuildingChangesPerDay','ConstraintTeacherMaxBuildingChangesPerWeek','ConstraintStudentsSetMaxBuildingChangesPerWeek',
+        'ConstraintTeacherMaxRoomChangesPerDay','ConstraintTeachersMaxRoomChangesPerDay','ConstraintStudentsSetMaxRoomChangesPerDay','ConstraintStudentsMaxRoomChangesPerDay','ConstraintTeacherMaxRoomChangesPerWeek','ConstraintTeachersMaxRoomChangesPerWeek','ConstraintStudentsSetMaxRoomChangesPerWeek','ConstraintStudentsMaxRoomChangesPerWeek',
+        'ConstraintTeacherMaxBuildingChangesPerDay','ConstraintTeachersMaxBuildingChangesPerDay','ConstraintStudentsSetMaxBuildingChangesPerDay','ConstraintStudentsMaxBuildingChangesPerDay','ConstraintTeacherMaxBuildingChangesPerWeek','ConstraintTeachersMaxBuildingChangesPerWeek','ConstraintStudentsSetMaxBuildingChangesPerWeek','ConstraintStudentsMaxBuildingChangesPerWeek',
         'ConstraintBreakTimes','ConstraintActivitiesSameStartingTime','ConstraintActivitiesSameStartingDay','ConstraintActivitiesSameStartingHour','ConstraintActivitiesSameRoomIfConsecutive','ConstraintActivitiesOccupyMaxDifferentRooms',
         'ConstraintSubjectPreferredRoom','ConstraintSubjectPreferredRooms','ConstraintActivityTagPreferredRoom','ConstraintActivityTagPreferredRooms','ConstraintSubjectActivityTagPreferredRoom','ConstraintSubjectActivityTagPreferredRooms',
         'ConstraintTeacherHomeRoom','ConstraintTeacherHomeRooms','ConstraintStudentsSetHomeRoom','ConstraintStudentsSetHomeRooms',
@@ -2665,14 +2665,12 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
           const target=textAt(node,'Students'), minimum=Number(textAt(node,'Minimum_Hours_Daily')), allowEmpty=textAt(node,'Allow_Empty_Days','true').toLowerCase()!=='false';
           if(!students.includes(target)||!Number.isInteger(minimum)||minimum<0||minimum>hours.length)throw new Error('Student minimum-hours constraint refers to invalid data');
           constraints['Students min hours'].push([target,`${minimum} / day`,weight,1,{allowEmpty}]);
-        } else if (['ConstraintTeacherMaxRoomChangesPerDay','ConstraintStudentsSetMaxRoomChangesPerDay','ConstraintTeacherMaxRoomChangesPerWeek','ConstraintStudentsSetMaxRoomChangesPerWeek'].includes(node.tagName)) {
-          const teacherRule=node.tagName.startsWith('ConstraintTeacher'), weekly=node.tagName.endsWith('PerWeek'), unit=weekly?'week':'day', target=textAt(node,teacherRule?'Teacher':'Students'), maximum=Number(textAt(node,weekly?'Max_Room_Changes_Per_Week':'Max_Room_Changes_Per_Day')), max=weekly?days.length*(hours.length-1):hours.length-1;
-          if(!(teacherRule?teachers:students).includes(target)||!Number.isInteger(maximum)||maximum<0||maximum>max)throw new Error(`Maximum ${unit} room changes constraint refers to invalid data`);
-          constraints[teacherRule?'Teachers max room changes':'Students max room changes'].push([target,`${maximum} / ${unit}`,weight,1]);
-        } else if (['ConstraintTeacherMaxBuildingChangesPerDay','ConstraintStudentsSetMaxBuildingChangesPerDay','ConstraintTeacherMaxBuildingChangesPerWeek','ConstraintStudentsSetMaxBuildingChangesPerWeek'].includes(node.tagName)) {
-          const teacherRule=node.tagName.startsWith('ConstraintTeacher'), weekly=node.tagName.endsWith('PerWeek'), unit=weekly?'week':'day', target=textAt(node,teacherRule?'Teacher':'Students'), maximum=Number(textAt(node,weekly?'Max_Building_Changes_Per_Week':'Max_Building_Changes_Per_Day')), max=weekly?days.length*(hours.length-1):hours.length-1;
-          if(!(teacherRule?teachers:students).includes(target)||!Number.isInteger(maximum)||maximum<0||maximum>max)throw new Error(`Maximum ${unit} building changes constraint refers to invalid data`);
-          constraints[teacherRule?'Teachers max building changes':'Students max building changes'].push([target,`${maximum} / ${unit}`,weight,1]);
+        } else if (/^Constraint(?:Teachers|Teacher|StudentsMax|StudentsSet)Max(?:Room|Building)ChangesPer(?:Day|Week)$/.test(node.tagName)) {
+          const globalTeachers=node.tagName.startsWith('ConstraintTeachers'), globalStudents=node.tagName.startsWith('ConstraintStudentsMax'), teacherRule=globalTeachers||node.tagName.startsWith('ConstraintTeacher'), building=node.tagName.includes('Building'), weekly=node.tagName.endsWith('PerWeek'), unit=weekly?'week':'day', kind=building?'building':'room', field=building?(weekly?'Max_Building_Changes_Per_Week':'Max_Building_Changes_Per_Day'):(weekly?'Max_Room_Changes_Per_Week':'Max_Room_Changes_Per_Day'), maximum=Number(textAt(node,field)), max=weekly?days.length*(hours.length-1):hours.length-1;
+          const targets=globalTeachers?teachers:globalStudents?students:[textAt(node,teacherRule?'Teacher':'Students')];
+          if((!globalTeachers&&!globalStudents&&targets.some(target=>!(teacherRule?teachers:students).includes(target)))||!Number.isInteger(maximum)||maximum<0||maximum>max)throw new Error(`Maximum ${unit} ${kind} changes constraint refers to invalid data`);
+          const category=`${teacherRule?'Teachers':'Students'} max ${kind} changes`;
+          for(const target of targets)constraints[category].push([target,`${maximum} / ${unit}`,weight,1]);
         } else if (node.tagName === 'ConstraintStudentsSetMaxHoursDaily') {
           const target = textAt(node, 'Students'), maximum = Number(textAt(node, 'Maximum_Hours_Daily'));
           if (!students.includes(target) || !Number.isInteger(maximum) || maximum < 0 || maximum > hours.length) throw new Error('Student maximum-hours constraint refers to invalid data');

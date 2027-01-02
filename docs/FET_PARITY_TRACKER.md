@@ -6,6 +6,8 @@
 
 **Solver improvement note:** Complete schedules now receive a bounded local-polish pass over unlocked activities. It preserves the app's modeled hard rules and keeps only moves that lower ATC's modeled soft-penalty estimate. This does not change the 71% planning estimate: it neither expands FET constraint coverage nor demonstrates equivalent optimization quality.
 
+**Interchange improvement note:** FET global teacher/student max room-change and building-change constraints for day/week scopes are now recognized and expanded against the imported resource roster. The parity estimate remains 71% until a native FET fixture is imported, exported, opened/saved by FET 7.14.2, and compared semantically.
+
 ## How the percentage is estimated
 
 The percentage is a planning estimate, not a compatibility certificate. It is a weighted score over user-visible areas needed to replace FET for common timetable work. Each area is rated against FET 7.14.2, then multiplied by its weight. The estimate must be revised when a capability is implemented and verified, or when a gap is discovered.
@@ -55,8 +57,8 @@ The app currently models the following FET constraint families, with the stated 
 - Same-start groups as shared day/hour requirements across their member activities.
 - Same-starting-day and same-starting-hour groups.
 - Teacher and student-set maximum daily span, minimum days per week, and student-set minimum hours per day.
-- Teacher and student-set maximum room changes per day or week and same-room-if-consecutive activity groups.
-- Room-to-building assignments plus teacher and student-set maximum building changes per day or week. Building-change rules count a transition between consecutive scheduled activities when their room building names differ; rooms without a building use the empty building value.
+- Teacher and student-set maximum room changes per day or week and same-room-if-consecutive activity groups. Global FET teacher/student room-change constraints are expanded to the imported resource roster.
+- Room-to-building assignments plus teacher and student-set maximum building changes per day or week. Building-change rules count a transition between consecutive scheduled activities when their room building names differ; rooms without a building use the empty building value. Global FET teacher/student building-change constraints are expanded to the imported resource roster.
 - Room capacities are imported/exported through FET room records and enforced by solver candidate generation.
 - Activity groups can cap the number of distinct rooms their members occupy.
 
