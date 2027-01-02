@@ -1,5 +1,11 @@
 # Documentation Change Log and Update Policy
 
+## 2027-01-03 — Add Mornings-Afternoons real-day limits
+
+- Treat paired FET morning/afternoon pseudo-days as one real day for teacher and student-set maximum span, room-change, and building-change limits.
+- Keep the scope through solver placement, complete and locked schedule validation, manual grid moves, CSV, project backup, and FET XML import/export; reject incompatible mode/day-count combinations.
+- Update SRS, SDD, architecture, and parity tracker. Planning estimate moves from 77% to 81%; native FET round-trip for these real-day tags remains outstanding.
+
 ## 2027-01-02 — Support the teacher max-span one-day exception
 
 - Import/export FET `Allow_One_Day_Exception_Plus_One` and preserve it in the constraints CSV and project backup.

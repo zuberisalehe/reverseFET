@@ -38,6 +38,10 @@ The browser serializes each project mutation to `localStorage` before starting t
 
 Reads carry same-origin session credentials and retry one time for network and gateway errors. If the shared snapshot still cannot load or import, the current in-memory project is saved locally when possible, cloud sync is disabled for that page session, and the provider state reports local fallback with the returned HTTP/API diagnostic. The local project is preserved across subsequent reloads.
 
+## Mornings-Afternoons real-day rule path (0.70)
+
+The constraint adapters validate real-day span and room/building change rules against the project mode and paired half-day count. For a valid Mornings-Afternoons project, the solver evaluator and complete timetable checks group a placement using `floor(dayIndex / 2)`. CSV, backup, manual move checks, and FET XML import/export consume the same real-day scope. Interval-scoped building changes remain day-based until interval semantics across both pseudo-days are implemented.
+
 ## Unavailability rule import normalization (0.61)
 
 The project-backup adapter canonicalizes sparse unavailable-time specs at the storage boundary: missing start means the first period, and missing end means after the final period. It validates and stores the canonical range before the solver and timetable checks consume the data, preserving existing full-day and partial-day rule semantics.
@@ -356,5 +360,6 @@ Two student sets conflict when they are equal or one is an ancestor of the other
 | 0.67 | 2027-01-02 | Added minimum gaps between building-change transitions to solver and interchange layers. |
 | 0.68 | 2027-01-02 | Preserved legacy FET activity preferred starting-time list tags across interchange. |
 | 0.69 | 2027-01-02 | Added migration of legacy activity fields during cloud and project backup restore. |
+| 0.70 | 2027-01-03 | Added a validated paired real-day scope for maximum span and room/building changes across solver and interchange layers. |
 
 Related documents: [SRS](SRS.md), [SDD](SDD.md), [FET Parity Tracker](FET_PARITY_TRACKER.md), [Documentation Change Log](DOCUMENTATION_CHANGELOG.md).
