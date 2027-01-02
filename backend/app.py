@@ -9,10 +9,12 @@ import os
 import shutil
 import subprocess
 import threading
+import tempfile
 from pathlib import Path
 from typing import Any
 
 from flask import Flask, jsonify, request, send_file, session
+from werkzeug.security import check_password_hash, generate_password_hash
 
 
 BACKEND_DIR = Path(__file__).resolve().parent
@@ -27,7 +29,10 @@ POSTGRES_ENABLED = bool(DATABASE_URL)
 CLOUD_RUNTIME = bool(os.environ.get("VERCEL"))
 H2_ENABLED = not POSTGRES_ENABLED and not CLOUD_RUNTIME
 ADMIN_PASSWORD = os.environ.get("ATC_ADMIN_PASSWORD", "")
+ADMIN_USERNAME = os.environ.get("ATC_ADMIN_USERNAME", "admin").strip().lower() or "admin"
 SESSION_SECRET = os.environ.get("ATC_SESSION_SECRET", "")
+USERS_FILE = DATA_DIR / "auth_users.json"
+USERS_LOCK = threading.RLock()
 
 
 def find_h2_jar() -> Path:
@@ -110,6 +115,7 @@ def run_postgres(operation: str, payload: str = "") -> str:
                 "project_key VARCHAR(80) PRIMARY KEY, payload TEXT NOT NULL, "
                 "schema_version INTEGER NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP)"
             )
+            cursor.execute("CREATE TABLE IF NOT EXISTS app_users (username VARCHAR(120) PRIMARY KEY, password_hash TEXT NOT NULL, role VARCHAR(20) NOT NULL, student_set VARCHAR(240), display_name VARCHAR(240) NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP)")
             if operation == "health":
                 cursor.execute("SELECT 1")
                 cursor.fetchone()
@@ -130,6 +136,84 @@ def run_postgres(operation: str, payload: str = "") -> str:
     raise RuntimeError(f"Unknown database operation: {operation}")
 
 
+def read_users() -> dict[str, dict[str, str]]:
+    if POSTGRES_ENABLED:
+        import psycopg
+        with psycopg.connect(DATABASE_URL, connect_timeout=10) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("CREATE TABLE IF NOT EXISTS app_users (username VARCHAR(120) PRIMARY KEY, password_hash TEXT NOT NULL, role VARCHAR(20) NOT NULL, student_set VARCHAR(240), display_name VARCHAR(240) NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP)")
+                cursor.execute("SELECT username,password_hash,role,student_set,display_name FROM app_users")
+                return {row[0]: {"password_hash": row[1], "role": row[2], "student_set": row[3] or "", "display_name": row[4]} for row in cursor.fetchall()}
+    with USERS_LOCK:
+        try:
+            value = json.loads(USERS_FILE.read_text(encoding="utf-8"))
+            return value if isinstance(value, dict) else {}
+        except (FileNotFoundError, json.JSONDecodeError):
+            return {}
+
+
+def write_user(username: str, user: dict[str, str]) -> None:
+    if POSTGRES_ENABLED:
+        import psycopg
+        with psycopg.connect(DATABASE_URL, connect_timeout=10) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("CREATE TABLE IF NOT EXISTS app_users (username VARCHAR(120) PRIMARY KEY, password_hash TEXT NOT NULL, role VARCHAR(20) NOT NULL, student_set VARCHAR(240), display_name VARCHAR(240) NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP)")
+                cursor.execute("INSERT INTO app_users(username,password_hash,role,student_set,display_name) VALUES(%s,%s,%s,%s,%s) ON CONFLICT(username) DO UPDATE SET password_hash=EXCLUDED.password_hash,role=EXCLUDED.role,student_set=EXCLUDED.student_set,display_name=EXCLUDED.display_name,updated_at=CURRENT_TIMESTAMP", (username, user["password_hash"], user["role"], user.get("student_set") or None, user["display_name"]))
+        return
+    with USERS_LOCK:
+        users = read_users()
+        users[username] = user
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        fd, temporary = tempfile.mkstemp(prefix="auth-users-", suffix=".json", dir=DATA_DIR)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as stream:
+                json.dump(users, stream, ensure_ascii=False)
+            os.replace(temporary, USERS_FILE)
+        finally:
+            if os.path.exists(temporary): os.unlink(temporary)
+
+
+def delete_user(username: str) -> bool:
+    if POSTGRES_ENABLED:
+        import psycopg
+        with psycopg.connect(DATABASE_URL, connect_timeout=10) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("DELETE FROM app_users WHERE username=%s AND role <> 'admin'", (username,))
+                return cursor.rowcount > 0
+    with USERS_LOCK:
+        users = read_users()
+        if username not in users or users[username].get("role") == "admin": return False
+        del users[username]
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        USERS_FILE.write_text(json.dumps(users, ensure_ascii=False), encoding="utf-8")
+        return True
+
+
+def current_role() -> str:
+    role = str(session.get("atc_role", ""))
+    if role in {"teacher", "student"}:
+        user = read_users().get(str(session.get("atc_username", "")))
+        if not user or user.get("role") != role:
+            session.clear()
+            return ""
+    if role: return role
+    return "admin" if H2_ENABLED else ""
+
+
+def require_editor_access():
+    if current_role() not in {"admin", "teacher"}:
+        return jsonify(error="Teacher or administrator access is required"), 403
+    return None
+
+
+def stored_project() -> dict[str, Any] | None:
+    raw = run_store("get")
+    if not raw: return None
+    try: value = json.loads(raw)
+    except json.JSONDecodeError: return None
+    return value if isinstance(value, dict) else None
+
+
 def run_store(operation: str, payload: str = "") -> str:
     if POSTGRES_ENABLED:
         return run_postgres(operation, payload)
@@ -139,12 +223,10 @@ def run_store(operation: str, payload: str = "") -> str:
 
 
 def require_project_access():
-    if not POSTGRES_ENABLED:
-        return None
-    if not ADMIN_PASSWORD or not SESSION_SECRET:
+    if POSTGRES_ENABLED and (not ADMIN_PASSWORD or not SESSION_SECRET):
         return jsonify(error="Cloud database authentication is not configured"), 503
-    if not session.get("atc_admin_authenticated"):
-        return jsonify(error="Sign in to access the project database"), 401
+    if current_role() not in {"admin", "teacher"}:
+        return jsonify(error="Teacher or administrator access is required"), 403
     return None
 
 
@@ -200,7 +282,6 @@ def health():
         return jsonify(
             status="ok",
             database="PostgreSQL" if POSTGRES_ENABLED else "H2" if H2_ENABLED else "unconfigured",
-            provider="Neon" if POSTGRES_ENABLED else "H2" if H2_ENABLED else "none",
             authRequired=POSTGRES_ENABLED,
         )
     except Exception:
@@ -212,26 +293,35 @@ def health():
 def session_status():
     return jsonify(
         authRequired=POSTGRES_ENABLED,
-        authenticated=bool(session.get("atc_admin_authenticated")) if POSTGRES_ENABLED else H2_ENABLED,
+        authenticated=bool(current_role()),
         configured=bool(ADMIN_PASSWORD and SESSION_SECRET) if POSTGRES_ENABLED else True,
+        user={"username": session.get("atc_username", "local"), "displayName": session.get("atc_display_name", "Local administrator"), "role": current_role(), "studentSet": session.get("atc_student_set", "")},
     )
 
 
 @app.post("/api/login")
 def login():
-    if H2_ENABLED:
-        return jsonify(authenticated=True), 200
-    if not ADMIN_PASSWORD or not SESSION_SECRET:
+    if POSTGRES_ENABLED and (not ADMIN_PASSWORD or not SESSION_SECRET):
         return jsonify(error="Cloud database authentication is not configured"), 503
     if not request.is_json:
         return jsonify(error="Content-Type must be application/json"), 415
     body = request.get_json(silent=True)
+    username = str(body.get("username", "")).strip().lower() if isinstance(body, dict) else ""
     password = body.get("password", "") if isinstance(body, dict) else ""
-    if not isinstance(password, str) or not hmac.compare_digest(password, ADMIN_PASSWORD):
-        return jsonify(error="Incorrect admin password"), 401
+    if not username or not isinstance(password, str) or len(password) > 1024: return jsonify(error="Enter a valid username and password"), 400
+    user = read_users().get(username)
+    if username == ADMIN_USERNAME and ADMIN_PASSWORD and hmac.compare_digest(password, ADMIN_PASSWORD):
+        user = {"role": "admin", "display_name": "Administrator", "student_set": ""}
+    elif not user or not check_password_hash(user.get("password_hash", "!invalid"), password):
+        return jsonify(error="Incorrect username or password"), 401
+    if user.get("role") not in {"admin", "teacher", "student"}:
+        return jsonify(error="This account has no valid access role"), 403
     session.clear()
-    session["atc_admin_authenticated"] = True
-    return jsonify(authenticated=True)
+    session["atc_username"] = username
+    session["atc_display_name"] = user.get("display_name") or username
+    session["atc_role"] = user["role"]
+    session["atc_student_set"] = user.get("student_set", "")
+    return jsonify(authenticated=True, user={"username": username, "displayName": session["atc_display_name"], "role": user["role"], "studentSet": session["atc_student_set"]})
 
 
 @app.post("/api/logout")
@@ -254,6 +344,67 @@ def project():
         except Exception:
             app.logger.exception("Could not read project from %s", "PostgreSQL" if POSTGRES_ENABLED else "H2")
             return jsonify(error="Database request failed"), 500
+
+
+@app.get("/api/timetable")
+def student_timetable():
+    if current_role() != "student": return jsonify(error="Student access is required"), 403
+    project_data = stored_project()
+    if not project_data: return jsonify(error="No timetable is available yet"), 404
+    set_name = str(session.get("atc_student_set", ""))
+    resources = project_data.get("resources") or {}
+    students = resources.get("stud") or []
+    meta = project_data.get("studentMeta") or {}
+    def overlaps(value: Any) -> bool:
+        refs = [str(item).strip() for item in value] if isinstance(value, list) else [part.strip() for part in str(value or "").split("|")]
+        def ancestors(name: str) -> set[str]:
+            result: set[str] = set(); current = name
+            while current and current not in result:
+                result.add(current); parent = (meta.get(current) or {}).get("parent"); current = str(parent) if parent else ""
+            return result
+        assigned_ancestors = ancestors(set_name)
+        for ref in refs:
+            if ancestors(ref) & assigned_ancestors: return True
+        return False
+    activities = {item.get("id"): item for item in project_data.get("activities", []) if isinstance(item, dict) and item.get("on", 1)}
+    lessons = [item for item in project_data.get("timetable", []) if isinstance(item, dict) and item.get("id") in activities and overlaps(activities[item.get("id")].get("st"))]
+    return jsonify(institution=project_data.get("institution", "ATC"), studentSet=set_name, days=resources.get("days", []), hours=resources.get("hours", []), activities=[activities[item["id"]] for item in lessons], timetable=lessons)
+
+
+@app.route("/api/users", methods=["GET", "POST"])
+def users():
+    if current_role() != "admin": return jsonify(error="Administrator access is required"), 403
+    if request.method == "GET":
+        accounts = [{"username": name, "displayName": item.get("display_name", name), "role": item.get("role", "student"), "studentSet": item.get("student_set", "")} for name, item in read_users().items()]
+        if ADMIN_PASSWORD: accounts.insert(0, {"username": ADMIN_USERNAME, "displayName": "Administrator", "role": "admin", "studentSet": ""})
+        return jsonify(users=accounts)
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict): return jsonify(error="Account details are required"), 400
+    username = str(body.get("username", "")).strip().lower()
+    display_name = str(body.get("displayName", "")).strip()
+    role = str(body.get("role", ""))
+    password = body.get("password", "")
+    student_set = str(body.get("studentSet", "")).strip()
+    if len(username) < 3 or len(username) > 120 or not username.replace(".", "").replace("_", "").replace("-", "").isalnum(): return jsonify(error="Username must be 3–120 letters or numbers (dot, underscore, and dash allowed)"), 400
+    if username == ADMIN_USERNAME: return jsonify(error="This username is reserved for the environment administrator"), 400
+    if role not in {"teacher", "student"}: return jsonify(error="Choose teacher or student access"), 400
+    if not isinstance(password, str) or not 10 <= len(password) <= 256: return jsonify(error="Password must contain 10–256 characters"), 400
+    if not display_name: return jsonify(error="Enter the account holder's name"), 400
+    if role == "student":
+        project_data = stored_project()
+        known_sets = ((project_data or {}).get("resources") or {}).get("stud") or []
+        if student_set not in known_sets: return jsonify(error="Choose a student set from the timetable project"), 400
+    elif student_set: return jsonify(error="Teacher accounts do not use a student set"), 400
+    write_user(username, {"password_hash": generate_password_hash(password), "role": role, "student_set": student_set, "display_name": display_name})
+    return jsonify(saved=True), 201
+
+
+@app.delete("/api/users/<username>")
+def remove_user(username: str):
+    if current_role() != "admin": return jsonify(error="Administrator access is required"), 403
+    if username.strip().lower() == ADMIN_USERNAME: return jsonify(error="The environment administrator cannot be removed here"), 400
+    if not delete_user(username.strip().lower()): return jsonify(error="Account not found"), 404
+    return jsonify(deleted=True)
 
     if not request.is_json:
         return jsonify(error="Content-Type must be application/json"), 415

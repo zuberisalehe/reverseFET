@@ -1,8 +1,12 @@
 # Software Design Description (SDD)
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Document version:** 0.79
+**Document version:** 0.80
 **Last updated:** 2027-01-03
+
+## Login and authorization design (0.80)
+
+Cloud login uses an environment-seeded administrator plus PostgreSQL-backed teacher/student accounts. Created passwords are stored as Werkzeug password hashes. Flask sessions carry the authenticated username, display name, role, and (for students) assigned student-set name. Project read/write and account-management routes enforce role checks on the server. A student-only timetable route filters active activities and scheduled placements by the assigned student-set hierarchy before returning the response. The client has a branded sign-in panel, a student timetable-only view, and an administrator account-management view.
 
 ## FET 7.14 patch-version compatibility (0.78)
 

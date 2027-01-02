@@ -12,7 +12,7 @@ The Python/Flask API is deployed as a Vercel Function and uses Neon PostgreSQL t
 2. In Vercel, create a project and import `zuberisalehe/reverseFET`.
 3. Use the repository root as the project root.
 4. Vercel detects the Flask framework from the Python project settings.
-5. Connect Neon and set `DATABASE_URL` for Production. Set `ATC_ADMIN_PASSWORD` and `ATC_SESSION_SECRET` as sensitive environment variables.
+5. Set `DATABASE_URL`, `ATC_ADMIN_USERNAME` (optional; default `admin`), `ATC_ADMIN_PASSWORD`, and `ATC_SESSION_SECRET` as sensitive environment variables. The environment-seeded administrator can create teacher and student accounts from Users & access after signing in.
 6. Deploy. Flask serves the UI at `/` and the project database API under `/api`.
 
 ## Deploy with the Vercel CLI

@@ -279,4 +279,5 @@ Small visual-only edits still require updating this log and the relevant SRS/SDD
 | 2026-12-31 | Generated a 12-activity schedule in Chrome with 12/12 placements and zero clashes, then exported and opened the printable HTML and timetable XML. Copied both verified outputs into `output/`. | FET Parity Tracker | HTML displayed all 12 activities; the timetable XML parsed and contained 12 `Activity` elements. Overall parity remains 99% while building-rule round-trip and wider FET coverage remain. |
 
 | 0.79 | 2027-01-03 | Chrome E2E exposed weighted max-gap and preferred-slot import/export compatibility fixes; fixture import passes, but full-constraint solve remains unresolved at 19/28. Added a repeatable isolated Chrome fixture diagnostic. |
+| 0.80 | 2027-01-03 | Added branded login, admin/teacher/student role checks, student-set-scoped timetable access and downloads, and admin account management. Removed database-provider status from app UI. |
 

@@ -670,16 +670,35 @@
     }
     .toast.e { background: var(--red); }
 
-    .auth-gate { position:fixed; inset:0; z-index:1000; display:grid; place-items:center; padding:22px; background:var(--bg); }
+    .auth-gate { position:fixed; inset:0; z-index:1000; display:grid; place-items:center; padding:22px; background:linear-gradient(135deg,#0c477d,#1466ad 56%,#0b3a6d); }
     .auth-gate[hidden] { display:none; }
-    .auth-card { width:min(100%,430px); padding:30px; background:var(--surface); border:1px solid var(--line); border-radius:18px; box-shadow:0 18px 60px rgba(20,38,60,.14); }
-    .auth-card h1 { margin:0 0 8px; color:var(--ink); font-size:25px; }
+    .app[hidden], #studentPortal[hidden] { display:none !important; }
+    .auth-card { width:min(100%,900px); min-height:470px; display:grid; grid-template-columns:1fr 1fr; overflow:hidden; padding:0; background:var(--surface); border:1px solid rgba(255,255,255,.5); border-radius:22px; box-shadow:0 24px 80px rgba(4,30,61,.3); }
+    .auth-welcome { display:flex; flex-direction:column; justify-content:center; padding:48px; color:#fff; background:radial-gradient(circle at 78% 78%,rgba(65,155,226,.85) 0 16%,transparent 16.5%),radial-gradient(circle at 0% 100%,rgba(30,123,202,.85) 0 22%,transparent 22.5%),linear-gradient(145deg,#176eaf,#083b71); }
+    .auth-welcome h1 { margin:0 0 12px; color:#fff; font-size:34px; letter-spacing:.04em; }
+    .auth-welcome p { max-width:340px; color:rgba(255,255,255,.82); line-height:1.6; }
+    .auth-form-panel { align-self:center; padding:42px 44px; }
+    .auth-form-panel h2 { margin:0 0 4px; color:var(--ink); font-size:28px; }
+    .auth-form-panel > p { margin:0 0 24px; color:var(--mut); line-height:1.5; }
     .auth-card p { color:var(--mut); line-height:1.5; }
     .auth-card label { display:grid; gap:7px; margin-top:20px; font-weight:650; }
-    .auth-db-status { margin:14px 0 0; padding:10px 12px; border-left:3px solid var(--act); background:var(--surface-subtle); border-radius:6px; font-size:13px; }
+    .auth-db-status { display:none; }
     .auth-card input { width:100%; min-height:44px; padding:10px 12px; border:1px solid var(--line); border-radius:9px; background:var(--surface); color:var(--ink); }
-    .auth-card button { width:100%; margin-top:16px; min-height:44px; }
+    .auth-card button { width:100%; margin-top:16px; min-height:46px; }
     .auth-error { color:var(--red) !important; min-height:20px; margin-bottom:0; }
+    .student-portal { min-height:100vh; padding:24px clamp(16px,4vw,56px) 48px; background:var(--bg); color:var(--ink); }
+    .student-head { display:flex; align-items:center; justify-content:space-between; gap:16px; margin:0 auto 26px; max-width:1200px; }
+    .student-head h1 { margin:0; font-size:clamp(24px,3vw,36px); }
+    .student-head p { margin:6px 0 0; color:var(--mut); }
+    .student-actions { display:flex; gap:9px; flex-wrap:wrap; }
+    .student-table-wrap { max-width:1200px; margin:auto; overflow:auto; border:1px solid var(--line); border-radius:14px; background:var(--surface); }
+    .student-table { width:100%; border-collapse:collapse; min-width:680px; }
+    .student-table th,.student-table td { padding:13px 15px; border-bottom:1px solid var(--line); text-align:left; }
+    .student-table th { background:var(--surface-subtle); color:var(--mut); font-size:12px; text-transform:uppercase; letter-spacing:.06em; }
+    .users-form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+    .users-form label { display:grid; gap:6px; color:var(--mut); font-size:13px; }
+    .users-form input,.users-form select { width:100%; min-height:40px; padding:8px 10px; border:1px solid var(--line); border-radius:8px; color:var(--ink); background:var(--surface); }
+    .users-form .wide { grid-column:1/-1; }
 
     /* Responsive */
     @media (max-width: 1320px) {
@@ -711,6 +730,12 @@
       .hero-board { width:32%; }
     }
     @media (max-width: 650px) {
+      .auth-card { grid-template-columns:1fr; min-height:0; }
+      .auth-welcome { padding:25px 25px 20px; min-height:165px; }
+      .auth-welcome h1 { font-size:26px; }
+      .auth-form-panel { padding:28px 24px; }
+      .student-head { align-items:flex-start; flex-direction:column; }
+      .users-form { grid-template-columns:1fr; }
       .topbar { align-items:flex-start; flex-direction:column; gap:10px; padding:12px 14px; }
       .top-tools { width:100%; justify-content:space-between; gap:8px; }
       .workspace-search { min-width:0; width:100%; flex:1; }
@@ -739,7 +764,7 @@
   </style>
 </head>
 <body>
-  <div class="app">
+  <div class="app" hidden>
     <aside id="nav" aria-label="Modules"></aside>
     <div class="workspace">
       <header id="topbar" class="topbar"></header>
@@ -749,18 +774,18 @@
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   <section id="authGate" class="auth-gate" hidden aria-labelledby="authTitle">
     <div class="auth-card">
-      <h1 id="authTitle">ATC Timetable Manager</h1>
-      <p>Sign in to open the shared school timetable workspace.</p>
-      <p id="authDbStatus" class="auth-db-status" role="status">Checking database connection…</p>
-      <form id="authForm">
-        <label for="authPassword">Admin password
-          <input id="authPassword" type="password" autocomplete="current-password" required>
-        </label>
-        <p id="authError" class="auth-error" role="alert"></p>
-        <button id="authSubmit" class="btn p" type="submit">Sign in</button>
-      </form>
+      <div class="auth-welcome"><h1 id="authTitle">KARIBU ATC</h1><p>Ratiba ya masomo na zana za kupanga, zikiwa sehemu moja.</p></div>
+      <div class="auth-form-panel"><h2>Sign in</h2><p>Ingia ili kuona ratiba au kusimamia mipango ya masomo.</p>
+        <form id="authForm">
+          <label for="authUsername">Username<input id="authUsername" name="username" autocomplete="username" required></label>
+          <label for="authPassword">Password<input id="authPassword" name="password" type="password" autocomplete="current-password" required></label>
+          <p id="authError" class="auth-error" role="alert"></p>
+          <button id="authSubmit" class="btn p" type="submit">Sign in</button>
+        </form>
+      </div>
     </div>
   </section>
+  <section id="studentPortal" class="student-portal" hidden></section>
   <input id="csvFile" type="file" accept=".csv,.fet,.json,text/csv,application/xml,text/xml,application/json" hidden aria-label="Choose CSV, FET, or project backup file">
 
   <script>
@@ -784,7 +809,8 @@
         ['teach', 'Teachers', 'Walimu'],
         ['stud', 'Students', 'Wanafunzi'],
         ['room', 'Rooms', 'Vyumba'],
-        ['tags', 'Activity Tags', 'Lebo za Shughuli']
+        ['tags', 'Activity Tags', 'Lebo za Shughuli'],
+        ['users', 'Users & access', 'Watumiaji na ruhusa']
       ]]
     ];
 
@@ -991,20 +1017,22 @@
     const backendSync = { enabled:false, ready:false, timer:null, chain:Promise.resolve(), warned:false, database:'', state:'checking', localSaved:false };
     const backendApiBase = (document.querySelector('meta[name="atc-api-base"]')?.content || '').trim().replace(/\/+$/, '');
     const backendApiUrl = path => `${backendApiBase}${path}`;
+    let authUser = null;
+    let studentTimetableData = null;
     const backendStateLabels = {
-      checking:['Checking database connection…','Inaangalia muunganisho wa database…'],
-      local:['Database is not configured; this browser is using local storage.','Database haijaunganishwa; browser hii inatumia hifadhi ya ndani.'],
-      unavailable:['Database is unavailable; browser storage remains available.','Database haipatikani; hifadhi ya browser bado inapatikana.'],
-      signIn:['Database is online. Sign in to load and save the shared project.','Database iko hewani. Ingia ili kupakia na kuhifadhi project ya pamoja.'],
-      misconfigured:['Database is online, but admin sign-in is not configured.','Database iko hewani, lakini login ya admin haijawekwa.'],
-      loading:['Connected; loading the shared project…','Imeunganishwa; inapakia project ya pamoja…'],
-      empty:['Connected; saving this browser project as the first shared project…','Imeunganishwa; inahifadhi project hii kama ya kwanza ya pamoja…'],
-      saving:['Saving project to the database…','Inahifadhi project kwenye database…'],
-      saved:['Database connected; project saved.','Database imeunganishwa; project imehifadhiwa.'],
-      loaded:['Database connected; shared project loaded.','Database imeunganishwa; project ya pamoja imepakiwa.'],
-      fallback:['Cloud sync failed; this browser copy is saved locally.','Usawazishaji wa cloud umeshindikana; nakala hii imehifadhiwa kwenye browser.'],
-      localError:['Cloud sync failed and browser storage is unavailable; download a backup.','Usawazishaji wa cloud umeshindikana na hifadhi ya browser haipatikani; pakua backup.'],
-      error:['Database request failed; browser storage is still available.','Ombi la database limeshindikana; hifadhi ya browser bado inapatikana.']
+      checking:['Checking workspace…','Inaangalia nafasi ya kazi…'],
+      local:['Using this browser workspace.','Inatumia nafasi ya kazi ya browser hii.'],
+      unavailable:['Workspace service is unavailable; browser storage remains available.','Huduma ya nafasi ya kazi haipatikani; hifadhi ya browser bado ipo.'],
+      signIn:['Sign in to open your workspace.','Ingia kufungua nafasi yako ya kazi.'],
+      misconfigured:['Administrator access is not configured.','Ufikiaji wa msimamizi haujawekwa.'],
+      loading:['Loading your workspace…','Inapakia nafasi yako ya kazi…'],
+      empty:['Saving the first shared workspace…','Inahifadhi nafasi ya kwanza ya pamoja…'],
+      saving:['Saving workspace…','Inahifadhi nafasi ya kazi…'],
+      saved:['Workspace saved.','Nafasi ya kazi imehifadhiwa.'],
+      loaded:['Workspace ready.','Nafasi ya kazi iko tayari.'],
+      fallback:['Online save failed; this browser copy is saved locally.','Hifadhi ya mtandaoni imeshindikana; nakala ya browser imehifadhiwa.'],
+      localError:['Save failed; download a backup.','Hifadhi imeshindikana; pakua nakala.'],
+      error:['Workspace request failed; browser storage is still available.','Ombi la nafasi ya kazi limeshindikana; hifadhi ya browser bado ipo.']
     };
     const backendStateShortLabels = {
       checking:['check','angalia'],local:['local','ndani'],unavailable:['offline','haipo'],signIn:['login','ingia'],misconfigured:['setup','usanidi'],loading:['load','pakia'],empty:['save','hifadhi'],saving:['save','hifadhi'],saved:['saved','imehifadhi'],loaded:['ready','tayari'],fallback:['local','ndani'],localError:['no save','hakuna hifadhi'],error:['error','kosa']
@@ -1012,12 +1040,12 @@
     function setBackendState(state) {
       backendSync.state = state;
       const label = backendStateLabels[state] || backendStateLabels.unavailable;
-      const message = `${backendSync.database ? `${backendSync.database}: ` : ''}${label[S.lang ? 1 : 0]}`;
+      const message = label[S.lang ? 1 : 0];
       const shortState = (backendStateShortLabels[state] || ['status','hali'])[S.lang ? 1 : 0];
       const status = $('#authDbStatus');
       if (status) status.textContent = message;
       const pill = $('#topbar .database-status');
-      if (pill) { pill.textContent = backendSync.database ? `${backendSync.database} · ${shortState}` : (state === 'checking' ? 'Database…' : 'Local'); pill.title = message; }
+      if (pill) { pill.textContent = shortState; pill.title = message; }
     }
 
     function restoreSavedProject() {
@@ -2220,13 +2248,14 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
        ===================================================================== */
     function renderNav() {
       const icons = {dash:'▦',inst:'⌂',subj:'◈',teach:'♙',stud:'♧',room:'▣',tags:'◇',act:'✦',cons:'☷',gen:'↗',tt:'▦'};
+      const navGroups = NAV.map(group => [group[0],group[1],group[2].filter(item => item[0] !== 'users' || authUser?.role === 'admin')]).filter(group => group[2].length);
       $('#nav').innerHTML = `
         <div class="brand">
           <i>FET</i>
           <span>FET ATC<small>Timetable workspace</small></span>
           <button class="brand-collapse" data-a="sidebarToggle" aria-label="${S.sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}" aria-expanded="${!S.sidebarCollapsed}" title="${S.sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}">${S.sidebarCollapsed ? '›' : '‹'}</button>
         </div>
-        ${NAV.map(g => `
+        ${navGroups.map(g => `
           <div class="grp">${g[S.lang ? 1 : 0]}</div>
           ${g[2].map(n => `
             <button class="nv ${S.cur === n[0] ? 'on' : ''}" data-a="go" data-k="${n[0]}">
@@ -2258,10 +2287,10 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
         </div>
         <div class="top-tools">
           <label class="workspace-search"><span class="search-icon" aria-hidden="true">⌕</span><input id="workspaceSearch" type="search" placeholder="Search workspace" aria-label="Search workspace"><kbd>Ctrl K</kbd></label>
-          <div class="top-status"><span class="status-pill database-status" title="${esc(backendStateLabels[backendSync.state]?.[S.lang ? 1 : 0] || '')}">${esc(backendSync.database ? `${backendSync.database} · ${(backendStateShortLabels[backendSync.state] || ['status','hali'])[S.lang ? 1 : 0]}` : (backendSync.state === 'checking' ? 'Database…' : 'Local'))}</span><span class="status-pill">FET 7.14.2</span></div>
+          <div class="top-status"><span class="status-pill">${esc(authUser?.displayName || 'Workspace')}</span><span class="status-pill">${esc(authUser?.role || 'admin')}</span></div>
           <button class="lang-toggle" data-a="lang" aria-label="${S.lang ? 'Switch to English' : 'Switch to Kiswahili'}">${S.lang ? 'EN' : 'SW'}</button>
           <button class="theme-toggle" data-a="theme" aria-label="Switch to ${themeLabel.toLowerCase()} mode"><span aria-hidden="true">${themeIcon}</span>${themeLabel}</button>
-          <span class="top-avatar" aria-label="Arusha Technical College">ATC</span>
+          <button class="top-avatar" data-a="logout" aria-label="Sign out" title="Sign out">${esc((authUser?.displayName || 'ATC').slice(0,2).toUpperCase())}</button>
         </div>
       `;
     }
@@ -3103,31 +3132,34 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
 
     async function initializeBackendSync() {
       let seedBrowserProject = false;
-      if (location.protocol !== 'http:' && location.protocol !== 'https:') { setBackendState('local'); return; }
+      if (location.protocol !== 'http:' && location.protocol !== 'https:') { authUser={username:'local',displayName:'Local administrator',role:'admin'};$('.app').hidden=false;setBackendState('local');return; }
       setBackendState('checking');
       try {
         const health = await fetch(backendApiUrl('/api/health'), {cache:'no-store',credentials:'same-origin'});
-        if (!health.ok) { backendSync.database = ''; setBackendState('unavailable'); return; }
+        if (!health.ok) { backendSync.database = ''; $('#authGate').hidden=false;$('#authError').textContent='Sign-in service is temporarily unavailable. Please try again later.';setBackendState('unavailable'); return; }
         const healthData = await health.json();
         if (!['H2','PostgreSQL'].includes(healthData.database) || healthData.status !== 'ok') { backendSync.database = ''; setBackendState('unavailable'); return; }
-        backendSync.database = healthData.provider || healthData.database;
-        if (healthData.authRequired) {
-          const auth = await fetch(backendApiUrl('/api/session'), {cache:'no-store',credentials:'same-origin'});
-          const authState = await auth.json();
-          if (!authState.configured) {
-            $('#authGate').hidden = false;
-            $('#authPassword').disabled = true;
-            $('#authSubmit').disabled = true;
-            $('#authError').textContent = 'Admin access is not configured. Set ATC_ADMIN_PASSWORD and ATC_SESSION_SECRET in Vercel project environment variables.';
-            setBackendState('misconfigured');
-            return;
-          }
-          if (!authState.authenticated) {
-            $('#authGate').hidden = false;
-            setBackendState('signIn');
-            return;
-          }
+        backendSync.database = '';
+        const auth = await fetch(backendApiUrl('/api/session'), {cache:'no-store',credentials:'same-origin'});
+        const authState = await auth.json();
+        if (healthData.authRequired && !authState.configured) {
+          $('#authGate').hidden = false;
+          $('#authUsername').disabled = true; $('#authPassword').disabled = true; $('#authSubmit').disabled = true;
+          $('#authError').textContent = 'Administrator access is not configured. Contact the system administrator.';
+          setBackendState('misconfigured'); return;
         }
+        if (!authState.authenticated) {
+          $('#authGate').hidden = false; setBackendState('signIn'); return;
+        }
+        authUser = authState.user || {username:'local',displayName:'Local administrator',role:'admin'};
+        if (authUser.role === 'student') {
+          $('.app').hidden = true;
+          try { const response = await fetch(backendApiUrl('/api/timetable'), {cache:'no-store',credentials:'same-origin'}), data = await response.json(); if (!response.ok) throw new Error(data.error || 'Could not load your timetable'); renderStudentPortal(data); }
+          catch(error) { $('#studentPortal').hidden=false; $('#studentPortal').innerHTML=`<div class="card">${esc(error.message)} <button class="btn r" data-a="logout">Sign out</button></div>`; }
+          return;
+        }
+        if (!['admin','teacher'].includes(authUser.role)) throw new Error('This account does not have workspace access.');
+        $('.app').hidden = false;
         backendSync.enabled = true;
         setBackendState('loading');
         let saved, loadError;
@@ -3141,7 +3173,7 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
             if (attempt === 0) { await new Promise(resolve => setTimeout(resolve, 900)); continue; }
           }
         }
-        if (!saved) throw new Error(`${backendSync.database || 'Database'} project load failed: ${loadError?.message || 'network request failed'}`);
+        if (!saved) throw new Error(`Workspace load failed: ${loadError?.message || 'network request failed'}`);
         if (saved.ok) {
           let payload = await saved.text();
           try {
@@ -3178,7 +3210,7 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
         } else {
           let detail = '';
           try { const body = await saved.json(); if (typeof body.error === 'string') detail = `: ${body.error}`; } catch {}
-          throw new Error(`${backendSync.database || 'Database'} project load failed (HTTP ${saved.status})${detail}`);
+          throw new Error(`Workspace load failed (HTTP ${saved.status})${detail}`);
         }
       } catch (error) {
         backendSync.localSaved = saveProjectToBrowser();
@@ -3879,10 +3911,57 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
       `;
     }
 
+    function vUsers() {
+      if (authUser?.role !== 'admin') return '<div class="card">Administrator access is required.</div>';
+      return header('Users and access','Watumiaji na ruhusa','Create sign-in accounts and assign students to their timetable group.') + `
+        <div class="card"><h2>Create account</h2><form id="userCreateForm" class="users-form">
+          <label>Full name<input name="displayName" required maxlength="240"></label>
+          <label>Username<input name="username" required minlength="3" maxlength="120" autocomplete="off"></label>
+          <label>Role<select name="role"><option value="teacher">Teacher</option><option value="student">Student</option></select></label>
+          <label id="userStudentSetWrap" hidden>Student set<select name="studentSet">${L.stud.map(name=>`<option value="${esc(name)}">${esc(name)}</option>`).join('')}</select></label>
+          <label>Password<input name="password" type="password" required minlength="10" autocomplete="new-password"></label>
+          <div class="wide"><button class="btn p" type="submit">Create account</button><span id="userFormMessage" class="auth-error" role="status"></span></div>
+        </form></div>
+        <div class="card"><h2>Accounts</h2><div class="student-table-wrap"><table class="student-table"><thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Student set</th><th></th></tr></thead><tbody id="userRows"><tr><td colspan="5">Loading accounts…</td></tr></tbody></table></div></div>`;
+    }
+
+    async function refreshUsersList() {
+      const body = $('#userRows'); if (!body) return;
+      try { const response=await fetch(backendApiUrl('/api/users'),{credentials:'same-origin'}), result=await response.json(); if(!response.ok)throw new Error(result.error||'Could not load accounts'); body.innerHTML=(result.users||[]).map(user=>`<tr><td>${esc(user.displayName)}</td><td>${esc(user.username)}</td><td>${esc(user.role)}</td><td>${esc(user.studentSet||'—')}</td><td>${user.role==='admin'?'':`<button class="btn r sm" data-a="removeUser" data-user="${esc(user.username)}">Remove</button>`}</td></tr>`).join('')||'<tr><td colspan="5">No accounts created yet.</td></tr>'; }
+      catch(error){ body.innerHTML=`<tr><td colspan="5">${esc(error.message)}</td></tr>`; }
+    }
+
+    function renderStudentPortal(data) {
+      studentTimetableData = data;
+      $('.app').hidden = true;
+      $('#studentPortal').hidden = false;
+      const safeRows = data.timetable || [];
+      const activities = new Map((data.activities || []).map(item=>[item.id,item]));
+      $('#studentPortal').innerHTML = `<header class="student-head"><div><h1>${esc(data.institution || 'ATC')} · Timetable</h1><p>${esc(authUser?.displayName || authUser?.username || '')} · ${esc(data.studentSet || '')}</p></div><div class="student-actions"><button class="btn o" data-student-download="csv">Download CSV</button><button class="btn o" data-student-download="xml">Download XML</button><button class="btn" data-student-print>Print</button><button class="btn r" data-a="logout">Sign out</button></div></header><div class="student-table-wrap"><table class="student-table"><thead><tr><th>Day</th><th>Time</th><th>Subject</th><th>Teacher</th><th>Room</th><th>Activity</th></tr></thead><tbody>${safeRows.slice().sort((a,b)=>a.d-b.d||a.h-b.h).map(lesson=>{const activity=activities.get(lesson.id)||{};return `<tr><td>${esc(data.days?.[lesson.d]||'')}</td><td>${esc(data.hours?.[lesson.h]||'')} – ${esc(data.hours?.[lesson.h+lesson.n]||'')}</td><td>${esc(activity.su||lesson.t||'')}</td><td>${esc(activity.te||lesson.te||'')}</td><td>${esc(lesson.r||'')}</td><td>${esc(activity.tg||lesson.tg||'')}</td></tr>`}).join('')||'<tr><td colspan="6">No timetable has been published for this student set yet.</td></tr>'}</tbody></table></div>`;
+    }
+
+    async function signOut() {
+      try { await fetch(backendApiUrl('/api/logout'), {method:'POST',credentials:'same-origin'}); } catch {}
+      authUser = null; studentTimetableData = null; backendSync.enabled = false; backendSync.ready = false;
+      $('#studentPortal').hidden = true; $('.app').hidden = true; $('#authGate').hidden = false;
+      $('#authUsername').value = ''; $('#authPassword').value = ''; $('#authError').textContent = '';
+      $('#authUsername').focus();
+    }
+
+    function downloadStudentTimetable(kind) {
+      const data=studentTimetableData; if(!data)return;
+      const activities=new Map((data.activities||[]).map(item=>[item.id,item]));
+      const lessons=(data.timetable||[]).slice().sort((a,b)=>a.d-b.d||a.h-b.h).map(item=>{const activity=activities.get(item.id)||{};return {day:data.days?.[item.d]||'',start:data.hours?.[item.h]||'',end:data.hours?.[item.h+item.n]||'',subject:activity.su||item.t||'',teacher:activity.te||item.te||'',room:item.r||'',tag:activity.tg||item.tg||''};});
+      const filename=`${safeFilePart(data.studentSet||'student')}-timetable`;
+      if(kind==='csv') downloadText(`${filename}.csv`,csvText(['day','start_time','end_time','subject','teacher','room','activity'],lessons.map(row=>Object.values(row))));
+      else { const x=value=>String(value??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); const xml=`<?xml version="1.0" encoding="UTF-8"?><Timetable institution="${x(data.institution)}" studentSet="${x(data.studentSet)}">${lessons.map(row=>`<Lesson><Day>${x(row.day)}</Day><Start>${x(row.start)}</Start><End>${x(row.end)}</End><Subject>${x(row.subject)}</Subject><Teacher>${x(row.teacher)}</Teacher><Room>${x(row.room)}</Room><Activity>${x(row.tag)}</Activity></Lesson>`).join('')}</Timetable>`; downloadText(`${filename}.xml`,xml,'application/xml;charset=utf-8'); }
+    }
+
     /* =====================================================================
        RENDER & EVENT HANDLERS
        ===================================================================== */
     function draw(persist = true) {
+      if (authUser?.role === 'student') return;
       S.placed = LS.length;
       $('.app').classList.toggle('sidebar-collapsed', !!S.sidebarCollapsed);
       renderNav();
@@ -3890,12 +3969,14 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
       const k = S.cur;
       $('#main').innerHTML =
         k === 'dash' ? vDash() :
+        k === 'users' ? vUsers() :
         k === 'inst' ? vInst() :
         k === 'act' ? vAct() :
         k === 'cons' ? vCons() :
         k === 'gen' ? vGen() :
         k === 'tt' ? vTT() :
         vList(k);
+      if (k === 'users') refreshUsersList();
       if (S.lang) {
         const labels = {
           'Save name': 'Hifadhi jina', 'Add day': 'Ongeza siku', 'Add hour': 'Ongeza saa',
@@ -3941,10 +4022,15 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
     });
 
     document.addEventListener('click', e => {
+      const studentDownload=e.target.closest('[data-student-download]');
+      if(studentDownload){downloadStudentTimetable(studentDownload.dataset.studentDownload);return;}
+      if(e.target.closest('[data-student-print]')){window.print();return;}
       const b = e.target.closest('[data-a]');
       if (!b) return;
       const a = b.dataset.a;
       const d = b.dataset;
+      if(a==='logout'){signOut();return;}
+      if(a==='removeUser'){fetch(backendApiUrl(`/api/users/${encodeURIComponent(d.user)}`),{method:'DELETE',credentials:'same-origin'}).then(async response=>{const result=await response.json();if(!response.ok)throw new Error(result.error||'Could not remove account');toast('Account removed');refreshUsersList();}).catch(error=>toast(error.message||'Could not remove account',true));return;}
 
       if (a === 'sidebarToggle') {
         S.sidebarCollapsed = !S.sidebarCollapsed;
@@ -4229,28 +4315,16 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
     });
 
     document.addEventListener('submit', async e => {
-      if (e.target.id !== 'authForm') return;
-      e.preventDefault();
-      const password = $('#authPassword').value;
-      const submit = $('#authSubmit');
-      submit.disabled = true;
-      $('#authError').textContent = '';
-      try {
-        const response = await fetch(backendApiUrl('/api/login'), {
-          method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({password})
-        });
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.error || `Sign in failed (HTTP ${response.status})`);
-        $('#authPassword').value = '';
-        $('#authGate').hidden = true;
-        backendSync.ready = false;
-        await initializeBackendSync();
-        draw();
-        if (backendSync.enabled) toast(`${backendSync.database} connected; project saves automatically`);
-      } catch (error) {
-        $('#authError').textContent = error.message || 'Could not sign in';
-      } finally {
-        if ($('#authError').textContent !== 'Admin access is not configured. Set ATC_ADMIN_PASSWORD and ATC_SESSION_SECRET in Vercel project environment variables.') submit.disabled = false;
+      if (e.target.id === 'authForm') {
+        e.preventDefault(); const submit=$('#authSubmit'); submit.disabled=true; $('#authError').textContent='';
+        try { const response=await fetch(backendApiUrl('/api/login'),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('#authUsername').value,password:$('#authPassword').value})}),result=await response.json(); if(!response.ok)throw new Error(result.error||`Sign in failed (HTTP ${response.status})`); authUser=result.user; $('#authPassword').value=''; $('#authGate').hidden=true; backendSync.ready=false; await initializeBackendSync(); if(authUser?.role!=='student'&&!$('.app').hidden)draw(); }
+        catch(error) { $('#authError').textContent=error.message||'Could not sign in'; }
+        finally { if(!$('#authGate').hidden)submit.disabled=false; }
+      } else if(e.target.id==='userCreateForm') {
+        e.preventDefault(); const form=e.target,button=form.querySelector('button[type="submit"]'),message=$('#userFormMessage'),values=Object.fromEntries(new FormData(form).entries()); if(values.role!=='student')values.studentSet=''; button.disabled=true;message.textContent='';
+        try { const response=await fetch(backendApiUrl('/api/users'),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(values)}),result=await response.json();if(!response.ok)throw new Error(result.error||'Account could not be created');form.reset();$('#userStudentSetWrap').hidden=form.elements.role.value!=='student';message.textContent='Account created.';message.style.color='var(--green)';await refreshUsersList(); }
+        catch(error){message.textContent=error.message||'Could not create account';}
+        finally{button.disabled=false;}
       }
     });
 
@@ -4270,6 +4344,7 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
 
     document.addEventListener('change', e => {
       const t = e.target;
+      if(t.name==='role'&&t.form?.id==='userCreateForm')$('#userStudentSetWrap').hidden=t.value!=='student';
       if (t.id === 'tf') { S.tf = t.value; draw(); }
       if (t.id === 'ent') { S.ent = t.value; S.ls = null; draw(); }
       if (t.id === 'spanException') {
@@ -4305,7 +4380,6 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
       document.documentElement.setAttribute('data-theme', S.theme);
       await initializeBackendSync();
       draw();
-      if (backendSync.enabled) toast(`${backendSync.database} connected; project saves automatically`);
     })();
   </script>
 </body>

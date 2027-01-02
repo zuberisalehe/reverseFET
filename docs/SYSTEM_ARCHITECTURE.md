@@ -1,8 +1,24 @@
 # System Architecture
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Architecture Document version:** 0.79
+**Architecture Document version:** 0.80
 **Last updated:** 2027-01-03
+
+## Authentication and role boundaries (0.80)
+
+```mermaid
+flowchart LR
+  Browser[ATC sign-in and dashboard] -->|username/password| API[Flask API]
+  API -->|verify hash or bootstrap admin| Auth[(app_users)]
+  API -->|signed session: admin/teacher/student| Browser
+  Browser -->|admin or teacher: project read/write| API
+  API --> Project[(app_project)]
+  Browser -->|student: own timetable only| API
+  API -->|filter by assigned student-set hierarchy| Project
+  API -->|filtered placements and lesson details| Browser
+```
+
+The browser does not receive provider-identifying database status. Authorization is checked in Flask, so hiding editor controls is not the access boundary. Student sessions cannot call the project or user-management APIs.
 
 ## FET 7.14 patch-version import boundary (0.78)
 

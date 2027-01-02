@@ -1,9 +1,13 @@
 # Software Requirements Specification (SRS)
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Document version:** 0.79
+**Document version:** 0.80
 **Status:** Current implementation baseline  
 **Last updated:** 2027-01-03
+
+## Sign-in and role-based access control (0.80)
+
+The system shall present an ATC-branded sign-in page without database-provider status or connection messages. Administrators and teachers shall open the full timetable workspace. Administrators shall create and remove teacher and student accounts. Student accounts shall be assigned to an existing student set and shall receive only that set's published timetable and CSV/XML/print downloads. Student sessions shall be denied access to the full project, project writes, and account-management endpoints. Passwords for created accounts shall be stored as one-way hashes.
 
 ## FET 7.14 patch-version imports and fixture checks (0.78)
 

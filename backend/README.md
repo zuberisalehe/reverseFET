@@ -33,8 +33,14 @@ Open [http://127.0.0.1:8765/](http://127.0.0.1:8765/). Leave the terminal runnin
 | Method | Path | Behavior |
 |---|---|---|
 | `GET` | `/api/health` | Checks the service and H2 connection. |
+| `GET` | `/api/session` | Returns the signed-in user and role. |
+| `POST` | `/api/login` | Signs in with a username and password. |
+| `POST` | `/api/logout` | Ends the signed-in session. |
 | `GET` | `/api/project` | Returns the stored project-backup JSON, or `404` if no project was saved. |
 | `PUT` | `/api/project` | Validates and stores the ATC FET 7.14.2 project-backup JSON, up to 10 MiB. |
+| `GET` | `/api/timetable` | Returns only the signed-in student's assigned student-set timetable. |
+| `GET`, `POST` | `/api/users` | Lists or creates teacher/student accounts; administrator only. |
+| `DELETE` | `/api/users/<username>` | Removes a non-administrator account; administrator only. |
 
 When opened through this backend, the UI loads the saved H2 project at startup and saves changes after a short debounce. It also keeps browser storage and downloadable JSON backup behavior as fallbacks. Opening the HTML directly continues to run in browser-only mode.
 
@@ -48,6 +54,6 @@ The development service binds to `127.0.0.1` only and has no authentication. Do 
 
 ## Cloud database mode
 
-When `DATABASE_URL` is set, Flask uses PostgreSQL instead of the local H2 bridge. The Vercel deployment uses Neon through its server-side pooled connection string. It never stores the database password in browser code. Cloud database project reads and writes require an admin session; configure both `ATC_ADMIN_PASSWORD` and `ATC_SESSION_SECRET` as sensitive Vercel environment variables. If either value is missing, the API refuses project reads and writes.
+When `DATABASE_URL` is set, Flask uses PostgreSQL instead of the local H2 bridge. The production database connection remains server-side and is never stored in browser code. Cloud project reads and writes require an administrator or teacher session. Configure `ATC_ADMIN_USERNAME` (optional; defaults to `admin`), `ATC_ADMIN_PASSWORD`, and `ATC_SESSION_SECRET` as sensitive Vercel environment variables. Administrators can create teacher and student accounts in the Users & access module; students must be assigned to an existing project student set. Created account passwords are stored as one-way hashes in `app_users`. Students can access only their filtered `/api/timetable` response and are denied project and account APIs. The sign-in and dashboard UI does not show the database provider or connection status.
 
 Neon Free currently includes 1 GB of PostgreSQL storage and 100 compute-hours per project per month; compute scales to zero when idle. See [Neon Free plan limits](https://neon.com/docs/introduction/plans). Local development without `DATABASE_URL` continues to use H2 and Java 17.
