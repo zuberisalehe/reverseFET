@@ -2328,7 +2328,7 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
           const r = rows[i], cat = r.category, weight = Number(r.weight), onText = r.active.toLowerCase();
           if (!categories.includes(cat)) throw new Error(`Row ${i + 2}: unknown constraint category`);
           if (!r.target || !r.rule) throw new Error(`Row ${i + 2}: target and rule are required`);
-          if (!Number.isInteger(weight) || weight < 0 || weight > 100 || weight % 10) throw new Error(`Row ${i + 2}: weight must be 0–100 in steps of 10`);
+          if (!Number.isFinite(weight) || weight < 0 || weight > 100) throw new Error(`Row ${i + 2}: weight must be a number from 0 to 100`);
           if (!['0','1','true','false','yes','no','on','off'].includes(onText)) throw new Error(`Row ${i + 2}: active must be 0/1, true/false, yes/no, or on/off`);
           const active = ['1','true','yes','on'].includes(onText);
           const availability = cat === 'Teachers not available' || cat === 'Students not available' || cat === 'Rooms not available';
@@ -2506,12 +2506,12 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
       const supported = new Set([
         'ConstraintBasicCompulsoryTime','ConstraintBasicCompulsorySpace',
         'ConstraintTeacherNotAvailableTimes','ConstraintStudentsSetNotAvailableTimes','ConstraintRoomNotAvailableTimes',
-        'ConstraintTeacherMaxGapsPerWeek','ConstraintTeacherMaxGapsPerDay','ConstraintStudentsSetMaxGapsPerDay','ConstraintStudentsSetMaxGapsPerWeek','ConstraintStudentsSetMaxDaysPerWeek',
-        'ConstraintTeacherMaxHoursContinuously','ConstraintStudentsSetMaxHoursContinuously',
-        'ConstraintTeacherMaxSpanPerDay','ConstraintStudentsSetMaxSpanPerDay','ConstraintTeacherMinDaysPerWeek','ConstraintStudentsSetMinDaysPerWeek',
-        'ConstraintTeacherMaxDaysPerWeek',
-        'ConstraintTeacherMinHoursDaily',
-        'ConstraintTeacherMaxHoursDaily','ConstraintStudentsSetMaxHoursDaily','ConstraintStudentsSetMinHoursDaily',
+        'ConstraintTeacherMaxGapsPerWeek','ConstraintTeacherMaxGapsPerDay','ConstraintTeachersMaxGapsPerWeek','ConstraintTeachersMaxGapsPerDay','ConstraintStudentsSetMaxGapsPerDay','ConstraintStudentsSetMaxGapsPerWeek','ConstraintStudentsMaxGapsPerDay','ConstraintStudentsMaxGapsPerWeek','ConstraintStudentsSetMaxDaysPerWeek','ConstraintStudentsMaxDaysPerWeek',
+        'ConstraintTeacherMaxHoursContinuously','ConstraintTeachersMaxHoursContinuously','ConstraintStudentsSetMaxHoursContinuously','ConstraintStudentsMaxHoursContinuously',
+        'ConstraintTeacherMaxSpanPerDay','ConstraintTeachersMaxSpanPerDay','ConstraintStudentsSetMaxSpanPerDay','ConstraintStudentsMaxSpanPerDay','ConstraintTeacherMinDaysPerWeek','ConstraintTeachersMinDaysPerWeek','ConstraintStudentsSetMinDaysPerWeek','ConstraintStudentsMinDaysPerWeek',
+        'ConstraintTeacherMaxDaysPerWeek','ConstraintTeachersMaxDaysPerWeek',
+        'ConstraintTeacherMinHoursDaily','ConstraintTeachersMinHoursDaily','ConstraintStudentsMinHoursDaily',
+        'ConstraintTeacherMaxHoursDaily','ConstraintTeachersMaxHoursDaily','ConstraintStudentsSetMaxHoursDaily','ConstraintStudentsMaxHoursDaily','ConstraintStudentsSetMinHoursDaily',
         'ConstraintTeacherMaxRoomChangesPerDay','ConstraintTeachersMaxRoomChangesPerDay','ConstraintStudentsSetMaxRoomChangesPerDay','ConstraintStudentsMaxRoomChangesPerDay','ConstraintTeacherMaxRoomChangesPerWeek','ConstraintTeachersMaxRoomChangesPerWeek','ConstraintStudentsSetMaxRoomChangesPerWeek','ConstraintStudentsMaxRoomChangesPerWeek',
         'ConstraintTeacherMaxBuildingChangesPerDay','ConstraintTeachersMaxBuildingChangesPerDay','ConstraintStudentsSetMaxBuildingChangesPerDay','ConstraintStudentsMaxBuildingChangesPerDay','ConstraintTeacherMaxBuildingChangesPerWeek','ConstraintTeachersMaxBuildingChangesPerWeek','ConstraintStudentsSetMaxBuildingChangesPerWeek','ConstraintStudentsMaxBuildingChangesPerWeek',
         'ConstraintBreakTimes','ConstraintActivitiesSameStartingTime','ConstraintActivitiesSameStartingDay','ConstraintActivitiesSameStartingHour','ConstraintActivitiesSameRoomIfConsecutive','ConstraintActivitiesOccupyMaxDifferentRooms',
@@ -2533,8 +2533,20 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
       constraints['Room buildings'] = roomBuildingRules.map(item=>[item.room,item.building,100,1]);
       const readWeight = node => {
         const value = Number(textAt(node, 'Weight_Percentage', '100'));
-        if (!Number.isInteger(value) || value < 0 || value > 100 || value % 10) throw new Error(`Constraint ${node.tagName} has an invalid weight`);
+        if (!Number.isFinite(value) || value < 0 || value > 100) throw new Error(`Constraint ${node.tagName} has an invalid weight`);
         return value;
+      };
+      const resourceTargetsFor = (node, kind) => {
+        const all = kind === 'teacher' ? node.tagName.startsWith('ConstraintTeachers') : node.tagName.startsWith('ConstraintStudents') && !node.tagName.startsWith('ConstraintStudentsSet');
+        const roster = kind === 'teacher' ? teachers : students;
+        if (all && kind === 'teacher') return roster;
+        if (all && kind === 'student') {
+          const parentSets=new Set(Object.values(nextStudentMeta).map(meta=>meta.parent).filter(Boolean));
+          return roster.filter(name=>!parentSets.has(name));
+        }
+        const target = kind === 'teacher' ? textOneOf(node, 'Teacher', 'Teacher_Name') : textAt(node, 'Students');
+        if (!roster.includes(target)) throw new Error(`Constraint ${node.tagName} refers to an unknown ${kind === 'teacher' ? 'teacher' : 'student set'}`);
+        return [target];
       };
       const readUnavailable = (node, category, entityField, entityName) => {
         const target = textAt(node, entityName), weight = readWeight(node);
@@ -2613,72 +2625,48 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
         else if (node.tagName === 'ConstraintTeacherNotAvailableTimes') readUnavailable(node, 'Teachers not available', 'te', 'Teacher');
         else if (node.tagName === 'ConstraintStudentsSetNotAvailableTimes') readUnavailable(node, 'Students not available', 'st', 'Students');
         else if (node.tagName === 'ConstraintRoomNotAvailableTimes') readUnavailable(node, 'Rooms not available', 'r', 'Room');
-        else if (node.tagName === 'ConstraintTeacherMaxGapsPerWeek' || node.tagName === 'ConstraintTeacherMaxGapsPerDay') {
-          if (weight !== 100) throw new Error('FET requires teacher maximum-gap constraints to be compulsory at 100%');
-          const target = textOneOf(node, 'Teacher', 'Teacher_Name');
-          if (!teachers.includes(target)) throw new Error('Teacher maximum-gap constraint refers to an unknown teacher');
-          constraints['Teachers max gaps'].push([target, `${textAt(node, 'Max_Gaps')} / ${node.tagName.endsWith('PerDay') ? 'day' : 'week'}`, 100, 1]);
-        } else if (node.tagName === 'ConstraintStudentsSetMaxGapsPerDay' || node.tagName === 'ConstraintStudentsSetMaxGapsPerWeek') {
-          if (weight !== 100) throw new Error('FET requires student maximum-gap constraints to be compulsory at 100%');
-          const target = textAt(node, 'Students');
-          if (!students.includes(target)) throw new Error('Student maximum-gap constraint refers to an unknown student set');
-          const unit = node.tagName.endsWith('PerWeek') ? 'week' : 'day';
-          constraints['Students max gaps'].push([target, `${textAt(node, 'Max_Gaps')} / ${unit}`, 100, 1]);
-        } else if (node.tagName === 'ConstraintTeacherMaxHoursDaily') {
-          const target = textOneOf(node, 'Teacher', 'Teacher_Name'), maximum = Number(textAt(node, 'Maximum_Hours_Daily'));
-          if (!teachers.includes(target) || !Number.isInteger(maximum) || maximum < 0 || maximum > hours.length) throw new Error('Teacher maximum-hours constraint refers to invalid data');
-          constraints['Teachers max hours'].push([target, `${maximum} / day`, weight, 1]);
-        } else if (node.tagName === 'ConstraintTeacherMaxHoursContinuously' || node.tagName === 'ConstraintStudentsSetMaxHoursContinuously') {
-          const teacherRule = node.tagName === 'ConstraintTeacherMaxHoursContinuously';
-          const target = teacherRule ? textOneOf(node, 'Teacher', 'Teacher_Name') : textAt(node, 'Students'), maximum = Number(textAt(node, 'Maximum_Hours_Continuously'));
-          if (!(teacherRule ? teachers : students).includes(target) || !Number.isInteger(maximum) || maximum < 0 || maximum > hours.length) throw new Error('Maximum consecutive-hours constraint refers to invalid data');
-          constraints[teacherRule ? 'Teachers max continuous' : 'Students max continuous'].push([target, `${maximum} / continuously`, weight, 1]);
-        } else if (node.tagName === 'ConstraintTeacherMaxSpanPerDay' || node.tagName === 'ConstraintStudentsSetMaxSpanPerDay') {
-          const teacherRule = node.tagName === 'ConstraintTeacherMaxSpanPerDay';
-          const target = teacherRule ? textOneOf(node, 'Teacher', 'Teacher_Name') : textAt(node, 'Students'), maximum = Number(textAt(node, 'Max_Span_Per_Day'));
-          if (teacherRule && textAt(node,'Allow_One_Day_Exception_Plus_One','false').toLowerCase() === 'true') throw new Error('Teacher maximum-span exceptions are not supported yet; this .fet file was not imported.');
-          if (!(teacherRule ? teachers : students).includes(target) || !Number.isInteger(maximum) || maximum < 0 || maximum > hours.length) throw new Error('Maximum daily span constraint refers to invalid data');
-          constraints[teacherRule ? 'Teachers max span' : 'Students max span'].push([target, `${maximum} / day`, weight, 1]);
-        } else if (node.tagName === 'ConstraintTeacherMinDaysPerWeek') {
-          const target = textOneOf(node, 'Teacher', 'Teacher_Name'), minimum = Number(textAt(node, 'Min_Days_Per_Week'));
-          if (!teachers.includes(target) || !Number.isInteger(minimum) || minimum < 0 || minimum > days.length) throw new Error('Teacher minimum-days constraint refers to invalid data');
-          constraints['Teachers min days'].push([target, `${minimum} / week`, weight, 1]);
+        else if (['ConstraintTeacherMaxGapsPerWeek','ConstraintTeacherMaxGapsPerDay','ConstraintTeachersMaxGapsPerWeek','ConstraintTeachersMaxGapsPerDay','ConstraintStudentsSetMaxGapsPerDay','ConstraintStudentsSetMaxGapsPerWeek','ConstraintStudentsMaxGapsPerDay','ConstraintStudentsMaxGapsPerWeek'].includes(node.tagName)) {
+          if (weight !== 100) throw new Error('FET maximum-gap constraints must be compulsory at 100%');
+          const teacherRule=node.tagName.startsWith('ConstraintTeacher'), targets=resourceTargetsFor(node,teacherRule?'teacher':'student'), unit=node.tagName.endsWith('PerDay')?'day':'week', value=Number(textAt(node,'Max_Gaps'));
+          const max=unit==='day'?Math.max(0,hours.length-1):days.length*Math.max(0,hours.length-1);
+          if(!Number.isInteger(value)||value<0||value>max)throw new Error('Maximum-gap constraint refers to an invalid gap count');
+          for(const target of targets)constraints[teacherRule?'Teachers max gaps':'Students max gaps'].push([target,`${value} / ${unit}`,100,1]);
+        } else if (['ConstraintTeacherMaxHoursDaily','ConstraintTeachersMaxHoursDaily','ConstraintStudentsSetMaxHoursDaily','ConstraintStudentsMaxHoursDaily'].includes(node.tagName)) {
+          const teacherRule=node.tagName.startsWith('ConstraintTeacher'), targets=resourceTargetsFor(node,teacherRule?'teacher':'student'), maximum=Number(textAt(node,'Maximum_Hours_Daily'));
+          if(!Number.isInteger(maximum)||maximum<0||maximum>hours.length)throw new Error('Maximum-hours constraint refers to invalid data');
+          for(const target of targets)constraints[teacherRule?'Teachers max hours':'Students max hours'].push([target,`${maximum} / day`,weight,1]);
+        } else if (['ConstraintTeacherMaxHoursContinuously','ConstraintTeachersMaxHoursContinuously','ConstraintStudentsSetMaxHoursContinuously','ConstraintStudentsMaxHoursContinuously'].includes(node.tagName)) {
+          const teacherRule=node.tagName.startsWith('ConstraintTeacher'), targets=resourceTargetsFor(node,teacherRule?'teacher':'student'), maximum=Number(textAt(node,'Maximum_Hours_Continuously'));
+          if(!Number.isInteger(maximum)||maximum<0||maximum>hours.length)throw new Error('Maximum consecutive-hours constraint refers to invalid data');
+          for(const target of targets)constraints[teacherRule?'Teachers max continuous':'Students max continuous'].push([target,`${maximum} / continuously`,weight,1]);
+        } else if (['ConstraintTeacherMaxSpanPerDay','ConstraintTeachersMaxSpanPerDay','ConstraintStudentsSetMaxSpanPerDay','ConstraintStudentsMaxSpanPerDay'].includes(node.tagName)) {
+          const teacherRule=node.tagName.startsWith('ConstraintTeacher'), targets=resourceTargetsFor(node,teacherRule?'teacher':'student'), maximum=Number(textAt(node,'Max_Span_Per_Day'));
+          if(teacherRule&&textAt(node,'Allow_One_Day_Exception_Plus_One','false').toLowerCase()==='true')throw new Error('Teacher maximum-span exceptions are not supported yet; this .fet file was not imported.');
+          if(!Number.isInteger(maximum)||maximum<0||maximum>hours.length)throw new Error('Maximum daily span constraint refers to invalid data');
+          for(const target of targets)constraints[teacherRule?'Teachers max span':'Students max span'].push([target,`${maximum} / day`,weight,1]);
+        } else if (['ConstraintTeacherMinDaysPerWeek','ConstraintTeachersMinDaysPerWeek','ConstraintStudentsSetMinDaysPerWeek','ConstraintStudentsMinDaysPerWeek'].includes(node.tagName)) {
+          const teacherRule=node.tagName.startsWith('ConstraintTeacher'), targets=resourceTargetsFor(node,teacherRule?'teacher':'student'), minimum=Number(textAt(node,'Min_Days_Per_Week'));
+          if(!Number.isInteger(minimum)||minimum<0||minimum>days.length)throw new Error('Minimum-days constraint refers to invalid data');
+          for(const target of targets)constraints[teacherRule?'Teachers min days':'Students min days'].push([target,`${minimum} / week`,weight,1]);
         } else if (node.tagName === 'ConstraintActivityPreferredDay') {
           const id = Number(textAt(node,'Activity_Id')), d = dayIndex.get(textAt(node,'Preferred_Day'));
           if (!activityById.has(id) || d === undefined) throw new Error('Activity preferred-day constraint refers to invalid data');
           const dayWeight = textAt(node,'Permanently_Locked','false').toLowerCase() === 'true' ? 100 : weight;
           constraints['Activity preferred day'].push([String(id),days[d],dayWeight,1,{d}]);
-        } else if (node.tagName === 'ConstraintStudentsSetMinDaysPerWeek') {
-          const target = textAt(node, 'Students'), minimum = Number(textAt(node, 'Min_Days_Per_Week'));
-          if (!students.includes(target) || !Number.isInteger(minimum) || minimum < 0 || minimum > days.length) throw new Error('Student-set minimum-days constraint refers to invalid data');
-          constraints['Students min days'].push([target, `${minimum} / week`, weight, 1]);
-        } else if (node.tagName === 'ConstraintTeacherMaxDaysPerWeek') {
-          const target = textOneOf(node, 'Teacher', 'Teacher_Name'), maximum = Number(textAt(node, 'Max_Days_Per_Week'));
-          if (!teachers.includes(target) || !Number.isInteger(maximum) || maximum < 0 || maximum > days.length) throw new Error('Teacher maximum-days constraint refers to invalid data');
-          constraints['Teachers max days'].push([target, `${maximum} / week`, weight, 1]);
-        } else if (node.tagName === 'ConstraintTeacherMinHoursDaily') {
-          const target = textOneOf(node, 'Teacher', 'Teacher_Name'), minimum = Number(textAt(node, 'Minimum_Hours_Daily'));
-          if (!teachers.includes(target) || !Number.isInteger(minimum) || minimum < 0 || minimum > hours.length) throw new Error('Teacher minimum-hours constraint refers to invalid data');
-          const allowEmpty = textAt(node, 'Allow_Empty_Days', 'true').toLowerCase() === 'true';
-          constraints['Teachers min hours'].push([target, `${minimum} / day`, weight, 1, {allowEmpty}]);
-        } else if (node.tagName === 'ConstraintStudentsSetMinHoursDaily') {
-          const target=textAt(node,'Students'), minimum=Number(textAt(node,'Minimum_Hours_Daily')), allowEmpty=textAt(node,'Allow_Empty_Days','true').toLowerCase()!=='false';
-          if(!students.includes(target)||!Number.isInteger(minimum)||minimum<0||minimum>hours.length)throw new Error('Student minimum-hours constraint refers to invalid data');
-          constraints['Students min hours'].push([target,`${minimum} / day`,weight,1,{allowEmpty}]);
+        } else if (['ConstraintTeacherMaxDaysPerWeek','ConstraintTeachersMaxDaysPerWeek','ConstraintStudentsSetMaxDaysPerWeek','ConstraintStudentsMaxDaysPerWeek'].includes(node.tagName)) {
+          const teacherRule=node.tagName.startsWith('ConstraintTeacher'), targets=resourceTargetsFor(node,teacherRule?'teacher':'student'), maximum=Number(textAt(node,'Max_Days_Per_Week'));
+          if(!Number.isInteger(maximum)||maximum<0||maximum>days.length)throw new Error('Maximum-days constraint refers to invalid data');
+          for(const target of targets)constraints[teacherRule?'Teachers max days':'Students max days'].push([target,`${maximum} / week`,weight,1]);
+        } else if (['ConstraintTeacherMinHoursDaily','ConstraintTeachersMinHoursDaily','ConstraintStudentsSetMinHoursDaily','ConstraintStudentsMinHoursDaily'].includes(node.tagName)) {
+          const teacherRule=node.tagName.startsWith('ConstraintTeacher'), targets=resourceTargetsFor(node,teacherRule?'teacher':'student'), minimum=Number(textAt(node,'Minimum_Hours_Daily')), allowEmpty=textAt(node,'Allow_Empty_Days','true').toLowerCase()!=='false';
+          if(!Number.isInteger(minimum)||minimum<0||minimum>hours.length)throw new Error('Minimum-hours constraint refers to invalid data');
+          for(const target of targets)constraints[teacherRule?'Teachers min hours':'Students min hours'].push([target,`${minimum} / day`,weight,1,{allowEmpty}]);
         } else if (/^Constraint(?:Teachers|Teacher|StudentsMax|StudentsSet)Max(?:Room|Building)ChangesPer(?:Day|Week)$/.test(node.tagName)) {
           const globalTeachers=node.tagName.startsWith('ConstraintTeachers'), globalStudents=node.tagName.startsWith('ConstraintStudentsMax'), teacherRule=globalTeachers||node.tagName.startsWith('ConstraintTeacher'), building=node.tagName.includes('Building'), weekly=node.tagName.endsWith('PerWeek'), unit=weekly?'week':'day', kind=building?'building':'room', field=building?(weekly?'Max_Building_Changes_Per_Week':'Max_Building_Changes_Per_Day'):(weekly?'Max_Room_Changes_Per_Week':'Max_Room_Changes_Per_Day'), maximum=Number(textAt(node,field)), max=weekly?days.length*(hours.length-1):hours.length-1;
-          const targets=globalTeachers?teachers:globalStudents?students:[textAt(node,teacherRule?'Teacher':'Students')];
+          const targets=globalTeachers?resourceTargetsFor(node,'teacher'):globalStudents?resourceTargetsFor(node,'student'):[textAt(node,teacherRule?'Teacher':'Students')];
           if((!globalTeachers&&!globalStudents&&targets.some(target=>!(teacherRule?teachers:students).includes(target)))||!Number.isInteger(maximum)||maximum<0||maximum>max)throw new Error(`Maximum ${unit} ${kind} changes constraint refers to invalid data`);
           const category=`${teacherRule?'Teachers':'Students'} max ${kind} changes`;
           for(const target of targets)constraints[category].push([target,`${maximum} / ${unit}`,weight,1]);
-        } else if (node.tagName === 'ConstraintStudentsSetMaxHoursDaily') {
-          const target = textAt(node, 'Students'), maximum = Number(textAt(node, 'Maximum_Hours_Daily'));
-          if (!students.includes(target) || !Number.isInteger(maximum) || maximum < 0 || maximum > hours.length) throw new Error('Student maximum-hours constraint refers to invalid data');
-          constraints['Students max hours'].push([target, `${maximum} / day`, weight, 1]);
-        } else if (node.tagName === 'ConstraintStudentsSetMaxDaysPerWeek') {
-          const target = textAt(node, 'Students'), maximum = Number(textAt(node, 'Max_Days_Per_Week'));
-          if (!students.includes(target) || !Number.isInteger(maximum) || maximum < 0 || maximum > days.length) throw new Error('Student maximum-days constraint refers to invalid data');
-          constraints['Students max days'].push([target, `${maximum} / week`, weight, 1]);
         } else if (node.tagName === 'ConstraintMinDaysBetweenActivities') {
           const ids = [...node.querySelectorAll('Activity_Id')].map(item => Number(item.textContent));
           const related = ids.map(id => activityById.get(id));
@@ -3016,7 +3004,7 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
         nextConstraints[category] = constraints[category].map((rule, index) => {
           if (!Array.isArray(rule) || rule.length < 4 || typeof rule[0] !== 'string' || typeof rule[1] !== 'string') throw new Error(`${category} rule ${index + 1} is invalid`);
           const [target, description, weight, active, spec] = rule;
-          if (!Number.isInteger(weight) || weight < 0 || weight > 100 || weight % 10 || ![0,1].includes(active)) throw new Error(`${category} rule ${index + 1} has an invalid weight or active state`);
+          if (!Number.isFinite(weight) || weight < 0 || weight > 100 || ![0,1].includes(active)) throw new Error(`${category} rule ${index + 1} has an invalid weight or active state`);
           const targets = category === 'Teachers max gaps' || category === 'Teachers max hours' || category === 'Teachers max days' || category === 'Teachers min days' || category === 'Teachers max continuous' || category === 'Teachers max span' || category === 'Teachers max room changes' || category === 'Teachers max building changes' || category === 'Teachers min hours' || category === 'Teachers not available' || category === 'Teacher home rooms' ? nextResources.teach : category === 'Students max gaps' || category === 'Students max hours' || category === 'Students max days' || category === 'Students min days' || category === 'Students min hours' || category === 'Students max span' || category === 'Students max room changes' || category === 'Students max building changes' || category === 'Students max continuous' || category === 'Students not available' || category === 'Students home rooms' ? nextResources.stud : category === 'Rooms not available' || category === 'Room capacities' || category === 'Room buildings' ? nextResources.room : category === 'Activity preferred day' || category === 'Activity preferred start' || category === 'Activity preferred time slots' || category === 'Activity preferred room' || category.startsWith('Activity ends ') || category.startsWith('Activity begins ') ? activities.map(item => String(item.id)) : category === 'Break times' ? ['All'] : category === 'Activities same start' || category === 'Activities same day' || category === 'Activities same hour' || category === 'Activities same room if consecutive' ? activities.map(item => String(item.id)) : category === 'Preferred rooms by subject' ? nextResources.subj : category === 'Preferred rooms by tag' ? nextResources.tags : category === 'Preferred rooms by subject and tag' ? nextResources.subj.flatMap(subject => nextResources.tags.map(tag => `${subject} :: ${tag}`)) : nextResources.subj;
           if (!['Activities same start','Activities same day','Activities same hour','Activities same room if consecutive','Activities max different rooms','Activities preferred time slots','Activities end students day','Activities begin students day','Activities end teachers day','Activities begin teachers day','Activities grouped','Activities not overlapping','Activities complete overlap or separate','Activities max simultaneous in slots','Activities min simultaneous in slots','Activities max occupied slots','Activities min occupied slots','Activities min gaps'].includes(category) && !targets.includes(target)) throw new Error(`${category} rule ${index + 1} refers to a missing resource`);
           if (['Teachers not available','Students not available','Rooms not available'].includes(category)) {
@@ -3481,7 +3469,7 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
             <div><b>${esc(r[0])}</b></div>
             <div style="color:var(--mut);font-size:12.5px">${esc(r[1])}</div>
             <label for="w">Weight: <b id="wv">${r[2]}% ${weightLabel(r[2])}</b></label>
-            <input id="w" type="range" min="${fixedWeight ? 100 : 0}" max="100" step="10" value="${fixedWeight ? 100 : r[2]}" class="${fixedWeight || r[2] === 100 ? 'cmp' : ''}" ${fixedWeight ? 'disabled' : ''}>
+            <input id="w" type="range" min="${fixedWeight ? 100 : 0}" max="100" step="0.1" value="${fixedWeight ? 100 : r[2]}" class="${fixedWeight || r[2] === 100 ? 'cmp' : ''}" ${fixedWeight ? 'disabled' : ''}>
             ${fixedWeight ? '<p style="margin:0;color:var(--mut);font-size:12px">FET requires availability and maximum gaps constraints to be compulsory at 100%.</p>' : ''}
             <div class="imp">This rule touches <b id="imp">${impacted}</b> of ${acts.length} activities</div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">

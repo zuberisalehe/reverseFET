@@ -8,6 +8,10 @@
 
 **Interchange improvement note:** FET global teacher/student max room-change and building-change constraints for day/week scopes are now recognized and expanded against the imported resource roster. The parity estimate remains 71% until a native FET fixture is imported, exported, opened/saved by FET 7.14.2, and compared semantically.
 
+**Global time-rule note:** Supported global FET teacher/student max gaps, hours, span, min/max days, and minimum daily hours now use the same roster expansion path. Teacher rules expand to all teachers and student rules to leaf sets. The weighted estimate stays at 71% until these families pass the native 7.14.2 round-trip fixture.
+
+**Weight precision note:** Supported `.fet` weights now accept decimal percentages and pass them through CSV and project backups. This closes a known import incompatibility; the parity estimate remains 71% until a native FET fixture verifies the combined import/export path.
+
 ## How the percentage is estimated
 
 The percentage is a planning estimate, not a compatibility certificate. It is a weighted score over user-visible areas needed to replace FET for common timetable work. Each area is rated against FET 7.14.2, then multiplied by its weight. The estimate must be revised when a capability is implemented and verified, or when a gap is discovered.

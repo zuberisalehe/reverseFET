@@ -1,5 +1,17 @@
 # Documentation Change Log and Update Policy
 
+## 2026-12-31 — FET constraint weight precision
+
+- Changed `.fet`, constraint CSV, and backup validation to accept any finite 0–100 weight, including decimals.
+- Updated the UI weight slider to 0.1% increments so imported decimal values are not rounded by an edit.
+- Kept hard-constraint semantics anchored at exactly 100% and documented the precision behavior in the SRS, SDD, and architecture record.
+
+## 2026-12-31 — Global FET time constraints
+
+- Added import handling for global teacher/student maximum gaps, daily hours, consecutive hours, daily span, minimum/maximum workdays, and minimum daily hours.
+- Expanded each supported global constraint to the imported teacher or student-set roster and carried weights and `Allow_Empty_Days` into existing rule logic.
+- Kept unsupported FET option variants fail-closed and documented that future roster additions need their own rules.
+
 ## 2026-12-31 — Global FET room/building change constraints
 
 - Added import handling for global teacher and student maximum room-change and building-change constraints with daily or weekly scope.

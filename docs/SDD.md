@@ -1,7 +1,7 @@
 # Software Design Description (SDD)
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Document version:** 0.54
+**Document version:** 0.56
 **Last updated:** 2026-12-31
 
 ## Cloud persistence addendum (0.51)
@@ -20,7 +20,15 @@ When the run ends, `solverModeledSoftPenalty` walks the resulting placements in 
 
 ## Global resource-change import addendum (0.54)
 
-`importFetProject` recognizes FET global `ConstraintTeachersMaxRoomChangesPerDay/Week`, `ConstraintStudentsMaxRoomChangesPerDay/Week`, and matching `MaxBuildingChanges` forms. It validates the global limit against the calendar, then expands it to one existing app rule for every imported teacher or student set. Solver and other adapters continue using their per-resource implementations. FET export writes the expanded rules as individually named constraints, preserving current-roster semantics but not the original global XML node shape.
+`importFetProject` recognizes FET global `ConstraintTeachersMaxRoomChangesPerDay/Week`, `ConstraintStudentsMaxRoomChangesPerDay/Week`, and matching `MaxBuildingChanges` forms. It validates the global limit against the calendar, then expands it to one existing app rule for every imported teacher or leaf student set. Solver and other adapters continue using their per-resource implementations. FET export writes the expanded rules as individually named constraints, preserving current-roster semantics but not the original global XML node shape.
+
+## Global time-constraint import addendum (0.55)
+
+The adapter normalizes supported `ConstraintTeachers...` and `ConstraintStudents...` global XML rules to the existing per-resource categories for max gaps per day/week, max hours daily/continuously, max span per day, max/min days per week, and min hours daily. Global teacher rules expand to all imported teachers; global student rules expand to leaf student sets so aggregate parent sets do not introduce stronger limits. Student-set-specific rules remain distinct. Global weights and `Allow_Empty_Days` values are copied to each generated rule. This preserves behavior for the imported roster; exports use the existing individual constraint forms.
+
+## FET weight precision addendum (0.56)
+
+FET XML weights are parsed as finite numbers in the inclusive 0–100 range without integer or ten-point-step rounding. CSV imports and project backup validation use the same bound, while `.fet`, CSV, and backup serialization preserve the numeric value. The UI range control uses a 0.1 step so a user edit does not silently snap a decimal FET weight to a coarser preset.
 
 ## 1. Design overview
 
@@ -232,5 +240,7 @@ When editing the app, inspect and update all relevant areas:
 | 0.52 | 2026-12-31 | Documented provider-aware save/load errors and clarified local H2 versus cloud Neon behavior and remaining verification boundaries. |
 | 0.53 | 2026-12-31 | Added a bounded post-solve local-polish stage and documented the modeled score's limits relative to native FET cost and global optimization. |
 | 0.54 | 2026-12-31 | Documented import and resource expansion of global FET room/building change limits. |
+| 0.55 | 2026-12-31 | Documented normalization of global FET teacher/student time rules into the existing per-resource model. |
+| 0.56 | 2026-12-31 | Documented decimal constraint-weight preservation and 0.1-step editing. |
 
 Related documents: [SRS](SRS.md), [System Architecture](SYSTEM_ARCHITECTURE.md), [FET Parity Tracker](FET_PARITY_TRACKER.md), [Documentation Change Log](DOCUMENTATION_CHANGELOG.md).

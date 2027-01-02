@@ -1,7 +1,7 @@
 # Software Requirements Specification (SRS)
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Document version:** 0.54
+**Document version:** 0.56
 **Status:** Current implementation baseline  
 **Last updated:** 2026-12-31
 
@@ -21,7 +21,15 @@ After solving, the UI reports an ATC modeled soft-rule penalty for the completed
 
 ## Global resource-change constraints addendum (0.54)
 
-The FET importer accepts global teacher and student maximum room-change and building-change constraints for day and week scopes. It expands each rule into equivalent per-resource rules for the resources present in the imported project, so existing solver, move validation, backup, CSV, and export paths apply the same limit. Adding resources later does not automatically extend an imported global rule.
+The FET importer accepts global teacher and student maximum room-change and building-change constraints for day and week scopes. It expands each rule for every imported teacher and leaf student set, so existing solver, move validation, backup, CSV, and export paths apply the limit. Adding resources later does not automatically extend an imported global rule.
+
+## Global time-constraint import addendum (0.55)
+
+The FET importer also expands global teacher/student maximum gaps, maximum daily hours, maximum consecutive hours, maximum daily span, minimum and maximum days per week, and minimum daily hours to every imported teacher and leaf student set. Existing solver checks and adapters then handle the individual rules. Rules with unsupported FET options still fail import rather than being silently weakened.
+
+## FET weight precision addendum (0.56)
+
+FET constraint weights may be any finite numeric percentage from 0 through 100, including decimal values. `.fet`, CSV, and project backup import preserve those values; the constraint weight control can edit weights in 0.1% increments.
 
 ## 1. Purpose
 
@@ -95,6 +103,8 @@ Status values: **Implemented** means present in the current HTML; **Partial** me
 | FR-27 | Room capacities shall be imported from and exported to FET room records, preserved in CSV/backup, and enforced when the solver selects a room. | Implemented; the ATC default is 40 when no room capacity rule exists. |
 | FR-42 | Users shall assign rooms to named buildings and limit teacher/student-set building changes per day or week; these rules shall affect solving and manual moves and round-trip through CSV, backup, and FET XML. | Implemented; native/browser round-trip with building rules is still pending. |
 | FR-45 | The application shall import FET global teacher/student room-change and building-change day/week constraints and preserve their effect across schedule generation and export. | Implemented by expanding the global rule to the imported resource roster; additional resources added later require explicit rules. |
+| FR-46 | The application shall import supported global teacher/student gap, hours, span, and days-per-week constraints and preserve their effect across schedule generation and export. | Implemented by expanding supported global rules to the imported resource roster; unsupported options remain rejected. |
+| FR-47 | The application shall preserve finite FET constraint weights from 0% through 100%, including decimal percentages, through supported imports and exports. | Implemented for `.fet`, CSV, and JSON backup; the UI weight control uses 0.1% increments. |
 | FR-28 | Users shall be able to limit the number of distinct rooms used by a selected activity group. | Implemented in solver, manual checks, CSV, backup, and FET XML paths. |
 | FR-21 | The solver and FET adapters shall support teacher minimum hours per day with FET's Allow_Empty_Days setting, including CSV import/export. | Implemented for supported activity durations; native FET round-trip still needs validation. |
 | FR-22 | The solver and FET adapters shall support exact activity preferred starting times, including soft preferences and hard 100% preferences, in CSV and `.fet` XML. | Implemented; multiple alternative slots per activity are not yet represented. Native FET round-trip still needs validation. |
@@ -213,5 +223,7 @@ The app does not currently support every FET activity, time, space, or student c
 | 0.52 | 2026-12-31 | Added provider-aware storage failure feedback and clarified Neon project save/restore as unverified until a cloud round-trip is exercised. |
 | 0.53 | 2026-12-31 | Added a post-solve modeled soft-rule penalty estimate and documented that it is not native FET cost. |
 | 0.54 | 2026-12-31 | Added FET global teacher/student room-change and building-change day/week import support through resource-roster expansion. |
+| 0.55 | 2026-12-31 | Added FET global teacher/student gap, hours, span, and days-per-week time-constraint import through resource-roster expansion. |
+| 0.56 | 2026-12-31 | Preserved decimal FET constraint weights across XML, CSV, backup validation, and the weight control. |
 
 Related documents: [Software Design Description](SDD.md), [System Architecture](SYSTEM_ARCHITECTURE.md), [FET Parity Tracker](FET_PARITY_TRACKER.md), [Documentation Change Log](DOCUMENTATION_CHANGELOG.md).

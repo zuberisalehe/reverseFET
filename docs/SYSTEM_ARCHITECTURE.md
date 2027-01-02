@@ -1,7 +1,7 @@
 # System Architecture
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Architecture document version:** 0.54
+**Architecture document version:** 0.56
 **Last updated:** 2026-12-31
 
 ## Cloud persistence addendum (0.51)
@@ -21,6 +21,14 @@ The solver output path includes a post-solve evaluator that applies the candidat
 ## Global resource-change constraints addendum (0.54)
 
 The FET format adapter recognizes global teacher and student maximum room/building change rules with day/week scope. It expands them to the imported roster before state enters the existing domain and solver pipeline. Exports retain current-roster behavior through individual resource constraints; adding resources later needs corresponding rules.
+
+## Global time-constraint import addendum (0.55)
+
+The same adapter normalization handles supported global teacher/student gap, daily/continuous-hour, daily-span, minimum/maximum-days, and minimum-daily-hours rules. It copies global weights and empty-day behavior into the per-resource domain model before validation and solving. Global teacher rules target all imported teachers; global student rules target leaf student sets to avoid applying a stronger duplicate parent-set rule. Future additions to the resource roster do not inherit previously expanded global rules.
+
+## FET weight precision addendum (0.56)
+
+The `.fet`, CSV, and backup adapters accept finite numeric weights throughout 0–100 and preserve decimals. The presentation layer exposes a 0.1% slider step for editing these values; hard-rule checks continue to use exactly 100% as their cutoff.
 
 ## 1. Context and deployment boundary
 
@@ -92,7 +100,7 @@ flowchart TB
 | Domain services | Resource references, student ancestry/overlap, clash checks, teacher/student/room availability, break slots, same-start and complete-overlap activity groups, subject/tag room preference sets and teacher/student home rooms, gap/day limits, preferred time-slot lists, occupied-slot group limits, daily maximum-hours, teacher/student maximum-days, minimum-hours, and exact activity time/room preferences. | Helpers including `studentSetsOverlap`, `clash`, `overlapsBreak`, `sameStartGroupsFor`, `activitiesCompleteOverlapViolations`, `preferredRoomRulesFor`, `preferredSlotRuleAllows`, `activitiesMaxOccupiedSlotsExcess`, `activitiesMinOccupiedSlotsDeficit`, `dailyHoursFor`, `maxDaysExcess`, and rule scoring. |
 | Timetable engine | Candidate generation, ranking, chunked search, recovery, partial-result diagnostics, bounded single-activity local polish, and modeled soft-rule review. | Solver functions and scheduler callbacks. Every polish move passes complete hard-rule validation. The review score is not native FET cost or a globally optimized objective. |
 | CSV adapter | Download module data/templates and parse/validate module imports. | `moduleCSV`, `parseCSV`, `importModuleCSV`. |
-| FET adapter | Read supported FET 7.14.2 projects and generate FET project XML, including expansion of global resource-change rules to the imported roster. | `importFetProject`, `buildFetXML`. |
+| FET adapter | Read supported FET 7.14.2 projects and generate FET project XML, including expansion of global room/building-change and time rules to the imported roster. | `importFetProject`, `buildFetXML`. |
 | Timetable/backup adapters | Export a FET-style per-student-set HTML grid, flat CSV, self-contained grid XHTML/XML, and project backup; validate backup restore. | `timetableHTML`, `timetableCSV`, `timetableXML`, `downloadTimetable`. |
 | Browser platform adapter | File selection, file download, optional browser persistence, printing. | File input, Blob/object URL, localStorage, print APIs. |
 | Python HTTP service | Serves the HTML, provides health and project endpoints, validates the backup envelope and enforces payload size. | `backend/app.py`. |
@@ -257,5 +265,7 @@ Two student sets conflict when they are equal or one is an ancestor of the other
 | 0.52 | 2026-12-31 | Documented provider-aware storage errors and made the local H2/cloud Neon boundary explicit. |
 | 0.53 | 2026-12-31 | Added bounded local polish and modeled soft-rule review to the architecture; recorded the non-native cost and non-global optimization limits. |
 | 0.54 | 2026-12-31 | Added global room/building change constraint normalization at the FET import boundary. |
+| 0.55 | 2026-12-31 | Added global time-constraint normalization for gaps, hours, span, and workdays. |
+| 0.56 | 2026-12-31 | Added decimal weight preservation across format adapters and the UI control. |
 
 Related documents: [SRS](SRS.md), [SDD](SDD.md), [FET Parity Tracker](FET_PARITY_TRACKER.md), [Documentation Change Log](DOCUMENTATION_CHANGELOG.md).
