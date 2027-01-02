@@ -1,7 +1,7 @@
 # System Architecture
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Architecture document version:** 0.60
+**Architecture document version:** 0.61
 **Last updated:** 2026-12-31
 
 ## Database state and initial project persistence (0.57)
@@ -37,6 +37,10 @@ The browser serializes each project mutation to `localStorage` before starting t
 ## Shared-project read fallback (0.60)
 
 Reads carry same-origin session credentials and retry one time for network and gateway errors. If the shared snapshot still cannot load or import, the current in-memory project is saved locally when possible, cloud sync is disabled for that page session, and the provider state reports local fallback with the returned HTTP/API diagnostic. The local project is preserved across subsequent reloads.
+
+## Unavailability rule import normalization (0.61)
+
+The project-backup adapter canonicalizes sparse unavailable-time specs at the storage boundary: missing start means the first period, and missing end means after the final period. It validates and stores the canonical range before the solver and timetable checks consume the data, preserving existing full-day and partial-day rule semantics.
 
 ## Cloud persistence addendum (0.51)
 
@@ -305,5 +309,6 @@ Two student sets conflict when they are equal or one is an ancestor of the other
 | 0.58 | 2026-12-31 | Added transient write retry and safe HTTP/API diagnostics for public database saves. |
 | 0.59 | 2026-12-31 | Added explicit local-first persistence and fallback state when Neon writes fail. |
 | 0.60 | 2026-12-31 | Added resilient shared-project reads and local fallback when Neon load fails. |
+| 0.61 | 2026-12-31 | Canonicalized omitted start/end periods in imported unavailability constraints. |
 
 Related documents: [SRS](SRS.md), [SDD](SDD.md), [FET Parity Tracker](FET_PARITY_TRACKER.md), [Documentation Change Log](DOCUMENTATION_CHANGELOG.md).

@@ -1,5 +1,11 @@
 # Documentation Change Log and Update Policy
 
+## 2026-12-31 — Unavailability-rule load compatibility
+
+- Normalize omitted start/end periods in teacher, student, and room unavailable-time project rules to the calendar boundaries.
+- Retain strict validation for invalid day indexes and explicit out-of-range or reversed time ranges.
+- Documented the import normalization in the SRS, SDD, and system architecture.
+
 ## 2026-12-31 — Local fallback on Neon project-load failure
 
 - Added same-origin credentials and one retry for transient shared-project read failures.

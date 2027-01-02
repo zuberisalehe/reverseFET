@@ -1,7 +1,7 @@
 # Software Design Description (SDD)
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Document version:** 0.60
+**Document version:** 0.61
 **Last updated:** 2026-12-31
 
 ## Database status and empty-project bootstrap (0.57)
@@ -48,6 +48,10 @@ sequenceDiagram
 ## Project read fallback (0.60)
 
 `initializeBackendSync` includes same-origin credentials in health, session, and project requests. It retries project GET once after a network exception or HTTP 502/503/504. A remaining HTTP error extracts only the API's safe `error` field; a network exception reports its message. The catch path writes the in-memory project to browser storage, disables cloud sync for the current page session, and selects the local fallback or local-storage-error state. A valid local project is marked available during restore and remains intact if remote import fails.
+
+## Unavailability boundary normalization (0.61)
+
+During backup import, the three unavailable-time categories accept omitted `hStart` and `hEnd` as compact boundary notation. The importer copies the rule spec, fills those values with `0` and `nextResources.hours.length`, validates the normalized copy, and stores it in the imported project. Explicit malformed boundaries remain rejected. This matches existing solver, XML export, and editor behavior for rules that start at the first period or end after the last period.
 
 ## Cloud persistence addendum (0.51)
 
@@ -291,5 +295,6 @@ When editing the app, inspect and update all relevant areas:
 | 0.58 | 2026-12-31 | Documented same-origin session use, bounded transient retries, and safe save failure diagnostics. |
 | 0.59 | 2026-12-31 | Documented local-first persistence and clear fallback status when cloud or browser writes fail. |
 | 0.60 | 2026-12-31 | Documented authenticated project-read retry, error feedback, and browser fallback without clearing local data. |
+| 0.61 | 2026-12-31 | Documented canonicalization of omitted unavailable-time range boundaries during project import. |
 
 Related documents: [SRS](SRS.md), [System Architecture](SYSTEM_ARCHITECTURE.md), [FET Parity Tracker](FET_PARITY_TRACKER.md), [Documentation Change Log](DOCUMENTATION_CHANGELOG.md).
