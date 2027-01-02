@@ -1,5 +1,11 @@
 # Documentation Change Log and Update Policy
 
+## 2026-12-31 — Local fallback on Neon project-load failure
+
+- Added same-origin credentials and one retry for transient shared-project read failures.
+- Preserve the current project in browser storage if Neon cannot load or validate its snapshot, and show the HTTP/API reason when available.
+- Updated the SRS, SDD, and system architecture with the read-fallback path.
+
 ## 2026-12-31 — Local-first persistence on Neon failure
 
 - Save each project change to browser local storage before sending the Neon request.

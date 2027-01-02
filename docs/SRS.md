@@ -1,7 +1,7 @@
 # Software Requirements Specification (SRS)
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Document version:** 0.59
+**Document version:** 0.60
 **Status:** Current implementation baseline  
 **Last updated:** 2026-12-31
 
@@ -16,6 +16,10 @@ The persistent provider indicator shows a concise state in English or Kiswahili.
 ## Browser storage fallback addendum (0.59)
 
 Every project change is written to browser local storage before a Neon request is queued. If the remote save fails, the app keeps using that local project copy and marks the provider status as local fallback. If browser storage also fails, it reports that condition and directs the user to download a project backup. The first-project bootstrap also stores a local copy before attempting its initial cloud save.
+
+## Project-load fallback addendum (0.60)
+
+Project reads include the same-origin session and retry once after network or gateway errors. If the shared project cannot be loaded or validated, the app preserves the current browser project, reports the HTTP status and safe API error when available, and switches to browser storage. A load failure never clears the local project.
 
 ## Cloud persistence addendum (0.51)
 
@@ -240,5 +244,6 @@ The app does not currently support every FET activity, time, space, or student c
 | 0.57 | 2026-12-31 | Added clear database and sign-in status feedback and automatic first-project save when the shared database is empty. |
 | 0.58 | 2026-12-31 | Added bilingual visible save state, same-origin session inclusion, one retry for transient gateway/network failure, and safe HTTP/API error reporting. |
 | 0.59 | 2026-12-31 | Made browser-local persistence the immediate fallback on cloud save failure and surfaced when both storage paths fail. |
+| 0.60 | 2026-12-31 | Added local fallback and safe diagnostics when the shared Neon project cannot be loaded. |
 
 Related documents: [Software Design Description](SDD.md), [System Architecture](SYSTEM_ARCHITECTURE.md), [FET Parity Tracker](FET_PARITY_TRACKER.md), [Documentation Change Log](DOCUMENTATION_CHANGELOG.md).

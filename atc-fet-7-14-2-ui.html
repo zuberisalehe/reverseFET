@@ -990,8 +990,8 @@
       saving:['Saving project to the database…','Inahifadhi project kwenye database…'],
       saved:['Database connected; project saved.','Database imeunganishwa; project imehifadhiwa.'],
       loaded:['Database connected; shared project loaded.','Database imeunganishwa; project ya pamoja imepakiwa.'],
-      fallback:['Cloud save failed; this browser copy is still saved locally.','Hifadhi ya cloud imeshindikana; nakala ya browser imehifadhiwa hapa hapa.'],
-      localError:['Cloud save failed and browser storage is unavailable; download a backup.','Hifadhi ya cloud imeshindikana na hifadhi ya browser haipatikani; pakua backup.'],
+      fallback:['Cloud sync failed; this browser copy is saved locally.','Usawazishaji wa cloud umeshindikana; nakala hii imehifadhiwa kwenye browser.'],
+      localError:['Cloud sync failed and browser storage is unavailable; download a backup.','Usawazishaji wa cloud umeshindikana na hifadhi ya browser haipatikani; pakua backup.'],
       error:['Database request failed; browser storage is still available.','Ombi la database limeshindikana; hifadhi ya browser bado inapatikana.']
     };
     const backendStateShortLabels = {
@@ -1021,6 +1021,7 @@
         if (p.S) Object.assign(S, p.S);
         S.theme = S.theme === 'dark' ? 'dark' : 'sky';
         S.run = 0; S.ls = null; S.sel = null;
+        backendSync.localSaved = true;
       } catch { /* Keep the bundled seed if saved browser data is incomplete. */ }
     }
 
@@ -2979,13 +2980,13 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
       if (location.protocol !== 'http:' && location.protocol !== 'https:') { setBackendState('local'); return; }
       setBackendState('checking');
       try {
-        const health = await fetch(backendApiUrl('/api/health'), {cache:'no-store'});
+        const health = await fetch(backendApiUrl('/api/health'), {cache:'no-store',credentials:'same-origin'});
         if (!health.ok) { backendSync.database = ''; setBackendState('unavailable'); return; }
         const healthData = await health.json();
         if (!['H2','PostgreSQL'].includes(healthData.database) || healthData.status !== 'ok') { backendSync.database = ''; setBackendState('unavailable'); return; }
         backendSync.database = healthData.provider || healthData.database;
         if (healthData.authRequired) {
-          const auth = await fetch(backendApiUrl('/api/session'), {cache:'no-store'});
+          const auth = await fetch(backendApiUrl('/api/session'), {cache:'no-store',credentials:'same-origin'});
           const authState = await auth.json();
           if (!authState.configured) {
             $('#authGate').hidden = false;
@@ -3003,7 +3004,18 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
         }
         backendSync.enabled = true;
         setBackendState('loading');
-        const saved = await fetch(backendApiUrl('/api/project'), {cache:'no-store'});
+        let saved, loadError;
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            saved = await fetch(backendApiUrl('/api/project'), {cache:'no-store',credentials:'same-origin'});
+            if (attempt === 0 && [502,503,504].includes(saved.status)) { await new Promise(resolve => setTimeout(resolve, 900)); continue; }
+            break;
+          } catch (error) {
+            loadError = error;
+            if (attempt === 0) { await new Promise(resolve => setTimeout(resolve, 900)); continue; }
+          }
+        }
+        if (!saved) throw new Error(`${backendSync.database || 'Database'} project load failed: ${loadError?.message || 'network request failed'}`);
         if (saved.ok) {
           const payload = await saved.text();
           importProjectBackup(payload);
@@ -3012,16 +3024,19 @@ ${[...spaceRules.split('\n').filter(Boolean), ...lockedRoomRules].map(r => `    
           seedBrowserProject = true;
           backendSync.localSaved = saveProjectToBrowser();
           setBackendState('empty');
-        } else if (saved.status !== 404) {
-          throw new Error(`${backendSync.database || 'Database'} load failed (HTTP ${saved.status})`);
+        } else {
+          let detail = '';
+          try { const body = await saved.json(); if (typeof body.error === 'string') detail = `: ${body.error}`; } catch {}
+          throw new Error(`${backendSync.database || 'Database'} project load failed (HTTP ${saved.status})${detail}`);
         }
       } catch (error) {
+        backendSync.localSaved = saveProjectToBrowser();
         backendSync.enabled = false;
         console.warn('Backend project sync is unavailable; using browser storage.', error);
-        setBackendState('error');
+        setBackendState(backendSync.localSaved ? 'fallback' : 'localError');
         if (backendSync.database && !backendSync.warned) {
           backendSync.warned = true;
-          toast(`${backendSync.database} project load failed; using browser storage`, true);
+          toast(`${error.message}; ${backendSync.localSaved ? 'using the saved browser copy' : 'browser storage failed too; download a backup'}`, true);
         }
       } finally {
         backendSync.ready = true;

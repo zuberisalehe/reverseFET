@@ -1,7 +1,7 @@
 # System Architecture
 
 **Product:** ATC Timetable Manager — FET 7.14.2 Simple UI  
-**Architecture document version:** 0.59
+**Architecture document version:** 0.60
 **Last updated:** 2026-12-31
 
 ## Database state and initial project persistence (0.57)
@@ -33,6 +33,10 @@ Project writes carry the same-origin admin session cookie. The browser retries o
 ## Local-first fallback path (0.59)
 
 The browser serializes each project mutation to `localStorage` before starting the asynchronous Neon write. Neon failure therefore does not discard the project state; it changes the visible provider state to local fallback and keeps edits on the browser copy. If the local write itself fails, the UI directs the user to download a project backup. The first snapshot bootstrap follows the same local-first order.
+
+## Shared-project read fallback (0.60)
+
+Reads carry same-origin session credentials and retry one time for network and gateway errors. If the shared snapshot still cannot load or import, the current in-memory project is saved locally when possible, cloud sync is disabled for that page session, and the provider state reports local fallback with the returned HTTP/API diagnostic. The local project is preserved across subsequent reloads.
 
 ## Cloud persistence addendum (0.51)
 
@@ -300,5 +304,6 @@ Two student sets conflict when they are equal or one is an ancestor of the other
 | 0.57 | 2026-12-31 | Added explicit database/auth status and initial snapshot bootstrap for an empty Neon database. |
 | 0.58 | 2026-12-31 | Added transient write retry and safe HTTP/API diagnostics for public database saves. |
 | 0.59 | 2026-12-31 | Added explicit local-first persistence and fallback state when Neon writes fail. |
+| 0.60 | 2026-12-31 | Added resilient shared-project reads and local fallback when Neon load fails. |
 
 Related documents: [SRS](SRS.md), [SDD](SDD.md), [FET Parity Tracker](FET_PARITY_TRACKER.md), [Documentation Change Log](DOCUMENTATION_CHANGELOG.md).
